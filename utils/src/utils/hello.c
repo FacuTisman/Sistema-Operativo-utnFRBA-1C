@@ -4,9 +4,14 @@ void saludar(char* quien) {
     printf("Hola desde %s!!\n", quien);
 }
 
-t_log* iniciar_logger(void)
+t_log* iniciar_logger(char * nombre_archivo, char* nombre_proceso)
 {
-	t_log* nuevo_logger =log_create("tp0.log","LOGGER_TP0", 1,LOG_LEVEL_INFO);
+	t_log* nuevo_logger =log_create(nombre_archivo,nombre_proceso, 1,LOG_LEVEL_INFO);
+	if (nuevo_logger==NULL)
+	{
+		perror("No se pudo inicializar el log");
+		abort();
+	}
 
 	return nuevo_logger;
 }
@@ -74,3 +79,7 @@ void terminar_programa(int conexion, t_log* logger, t_config* config)
 	log_destroy(logger);
 	config_destroy(config);
 }
+
+/* void iterator(char* value) {
+	log_info(logger,"%s", value);
+	} */
