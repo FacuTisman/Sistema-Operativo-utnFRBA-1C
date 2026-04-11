@@ -5,20 +5,16 @@ int main(int argc, char* argv[]) {
     t_log* logger;
     t_config* config;
     int conexion;
-    char* ip;
-    char* puerto;
 
     //Inciar logger y config
 
-    logger = log_create("swap.log","SWAR_LOG",1,LOG_LEVEL_INFO);
+    logger = log_create("swap.log","SWAR_LOGGER",1,LOG_LEVEL_INFO);
     config = config_create("swap.config");
 
-    //conexion
-
+    //Cliente
+    char* ip_memory = config_get_string_value(config,"IP_MEMORY");
+    char *puerto_kernel_memory= config_get_string_value(config,"PUERTO_MEMORY");
+    conexion = crear_conexion(ip_memory,puerto_kernel_memory);
     
-
-
-
-    saludar("swap");
     return 0;
 }
