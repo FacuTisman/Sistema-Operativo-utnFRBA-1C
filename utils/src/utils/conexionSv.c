@@ -1,8 +1,7 @@
 #include"conexionSv.h"
 
 
-
-int iniciar_servidor(t_log * logger,char* ip,char* puerto)
+int iniciar_servidor(t_log * logger,char* puerto,char *mensaje )
 {
 
 	int socket_servidor;
@@ -14,7 +13,7 @@ int iniciar_servidor(t_log * logger,char* ip,char* puerto)
 	hints.ai_socktype = SOCK_STREAM;
 	hints.ai_flags = AI_PASSIVE;
 
-	getaddrinfo(ip, puerto, &hints, &servinfo); 
+	getaddrinfo(NULL, puerto, &hints, &servinfo); 
 
 	// Creamos el socket de escucha del servidor
 	socket_servidor = socket(servinfo->ai_family,
@@ -30,16 +29,16 @@ int iniciar_servidor(t_log * logger,char* ip,char* puerto)
 	listen(socket_servidor, SOMAXCONN);
 
 	freeaddrinfo(servinfo);
-	log_trace(logger, "Listo para escuchar a mi cliente");
+	log_info(logger, "Server: %s", mensaje);
 
 	return socket_servidor;
 }
 
-int esperar_cliente(int socket_servidor,t_log * logger)
+int esperar_cliente(int socket_servidor,t_log * logger,char* mensaje)
 {
 	// Aceptamos un nuevo cliente
 	int socket_cliente=accept(socket_servidor, NULL, NULL);
-	log_info(logger, "Se conecto un cliente!");
+	log_info(logger, "Se conecto un cliente: %s", mensaje);
 
 	return socket_cliente;
 }

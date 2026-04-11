@@ -24,7 +24,7 @@
 void* recibir_buffer(int*, int);
 
 int iniciar_servidor(t_log *,char*,char*);
-int esperar_cliente(int,t_log *);
+int esperar_cliente(int,t_log *,char*);
 t_list* recibir_paquete(int);
 void recibir_mensaje(int,t_log *);
 int recibir_operacion(int);

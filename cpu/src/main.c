@@ -14,6 +14,7 @@ int main(int argc, char* argv[]) {
     char* puerto_kernel_memory= config_get_string_value(config,"PUERTO_K_M");   
     int conexion_kernel_memory=crear_conexion(ip,puerto_kernel_memory);
 
+
     
     return 0;
 }

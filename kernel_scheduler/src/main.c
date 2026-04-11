@@ -7,8 +7,8 @@ int main(int argc, char* argv[]) {
     t_log* logger;
 	t_config* config;
     int conexion;
-    char* ip;
-    char* puerto;
+    char* ip_memory;
+    char* puerto_escucha;
 
 // INICIAMOS LOG Y CONFIG
 
@@ -16,21 +16,22 @@ int main(int argc, char* argv[]) {
     config = config_create("kernel_scheduler.config");
 
 
-// PARTE CLIENTE
+// PARTE CLIENTE (cliente de Kernel)
+
+    ip_memory = config_get_string_value(config,"IP_MEMORY");
+    char *puerto_kernel_memory= config_get_string_value(config,"PUERTO_MEMORY");
+    conexion = crear_conexion(ip_memory,puerto_kernel_memory);
+
+//  PARTE SERVIDOR 
+//  Cliente CPU y IO
     
+    puerto_escucha = config_get_string_value(config,"PUERTO_ESCUCHA");
+    int server_kernel_scheduler= iniciar_servidor(logger,puerto_escucha,"Scheduler conectado");
 
-
-    ip=config_get_string_value(config,"IP");
-    char *puerto_kernel_memory= config_get_string_value(config,"PUERTO_K_M");
-    conexion = crear_conexion(ip,puerto_kernel_memory);
-
-
-    
-//       PARTE SERVIDOR
-    puerto = config_get_string_value(config,"PUERTO");
-    int server_kernel_scheduler= iniciar_servidor(logger,ip,puerto);
     log_info(logger, "Servidor listo para recibir al cliente (cpu)");
-	int cliente_kernel_scheduler = esperar_cliente(server_kernel_scheduler,logger);
+
+	int cliente = esperar_cliente(server_kernel_scheduler,logger,"Se conecto un cliente");
+    
     return 0;
 
 }
