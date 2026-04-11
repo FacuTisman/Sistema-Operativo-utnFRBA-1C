@@ -22,16 +22,20 @@ int main(int argc, char* argv[]) {
     char *puerto_kernel_memory= config_get_string_value(config,"PUERTO_MEMORY");
     conexion = crear_conexion(ip_memory,puerto_kernel_memory);
 
+    
+
 //  PARTE SERVIDOR 
 //  Cliente CPU y IO
     
     puerto_escucha = config_get_string_value(config,"PUERTO_ESCUCHA");
+    
     int server_kernel_scheduler= iniciar_servidor(logger,puerto_escucha,"Scheduler conectado");
 
     log_info(logger, "Servidor listo para recibir al cliente (cpu)");
 
 	int cliente = esperar_cliente(server_kernel_scheduler,logger,"Se conecto un cliente");
-    
+    //ESO
+
     return 0;
 
 }

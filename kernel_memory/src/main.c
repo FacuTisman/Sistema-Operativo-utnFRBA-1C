@@ -12,10 +12,10 @@ int main(void) {
 
     logger = iniciar_logger("kernel_memory.log","LOGGER_KERNEL_MEMORY");
     config= config_create("kernel_memory.config");
-    puerto_escucha= config_get_string_value(config,"PUERTO_ESCUCHA");
 
     //Servidor (abrir conexiones para los clientes Scheduler,Memory Stick,Swap y CPU )
-
+    
+    puerto_escucha= config_get_string_value(config,"PUERTO_ESCUCHA");
     int server_kernel_memory = iniciar_servidor(logger,puerto_escucha,"Kernel conectado");
 
 	log_info(logger, "Servidor listo para recibir al cliente (kernel_scheduler)");
