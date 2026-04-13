@@ -12,11 +12,11 @@
 #include<assert.h>
 
 
-// typedef enum
-// {
-// 	MENSAJE,
-// 	PAQUETE
-// }op_code;
+ typedef enum
+ {
+ 	MENSAJE,
+ 	PAQUETE
+ }op_code;
 
 
 //extern t_log* logger;
@@ -28,5 +28,7 @@ int esperar_cliente(int,t_log *,char*);
 t_list* recibir_paquete(int);
 void recibir_mensaje(int,t_log *);
 int recibir_operacion(int);
+int check(int, t_log *)
+
 
 #endif /* CONEXIONSV_H_ */

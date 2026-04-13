@@ -1,5 +1,5 @@
 #include <utils/hello.h>
-#include <utils/conexionSv.h>
+#include <utils/conexion.h>
 
 // t_log* logger;
 
@@ -18,13 +18,18 @@ int main(void) {
     puerto_escucha= config_get_string_value(config,"PUERTO_ESCUCHA");
     int server_kernel_memory = iniciar_servidor(logger,puerto_escucha,"Kernel conectado");
 
-	log_info(logger, "Servidor listo para recibir al cliente (kernel_scheduler)");
+	log_info(logger, "Servidor listo para recibir a los clientes");
 	
+
+    while(1){
     int cliente = esperar_cliente(server_kernel_memory,logger,"Se conecto el cliente");
+
+    }
     //Se tiene que poder diferenciar luego de la entrada de donde viene el cliente 
 
     //log_info(logger, "Servidor listo para recibir al cliente (cpu)");
     //int cliente_cpu = esperar_cliente(server_kernel_memory,logger);
+    
 	
 }
 

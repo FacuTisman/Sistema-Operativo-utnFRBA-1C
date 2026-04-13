@@ -1,51 +1,61 @@
 #include"conexionSv.h"
 
-
-int iniciar_servidor(t_log * logger,char* puerto,char *mensaje )
+void check(int x, t_log *logger, char *mensaje, int socket_servidor, struct addrinfo *servinfo)
 {
-
-	int socket_servidor;
-
-	struct addrinfo hints, *servinfo;
-
-	memset(&hints, 0, sizeof(hints));
-	hints.ai_family = AF_INET;
-	hints.ai_socktype = SOCK_STREAM;
-	hints.ai_flags = AI_PASSIVE;
-
-	getaddrinfo(NULL, puerto, &hints, &servinfo); 
-
-	// Creamos el socket de escucha del servidor
-	socket_servidor = socket(servinfo->ai_family,
-                        servinfo->ai_socktype,
-                        servinfo->ai_protocol);
-	// Asociamos el socket a un puerto
-	setsockopt(socket_servidor, SOL_SOCKET, SO_REUSEPORT, &(int){1}, sizeof(int));
-
-	bind(socket_servidor, servinfo->ai_addr, servinfo->ai_addrlen);
-
-
-	// Escuchamos las conexiones entrantes
-	listen(socket_servidor, SOMAXCONN);
-
-	freeaddrinfo(servinfo);
-	log_info(logger, "Server: %s", mensaje);
-
-	return socket_servidor;
+    if (x == -1) {
+        log_error(logger, "%s: %s", mensaje, strerror(errno));
+        if (socket_servidor != -1) close(socket_servidor);
+        if (servinfo != NULL)      freeaddrinfo(servinfo);
+        exit(EXIT_FAILURE);
+    }
 }
 
-int esperar_cliente(int socket_servidor,t_log * logger,char* mensaje)
+int iniciar_servidor(t_log *logger, char *puerto, char *mensaje)
 {
-	// Aceptamos un nuevo cliente
-	int socket_cliente=accept(socket_servidor, NULL, NULL);
-	log_info(logger, "%s", mensaje);
+    int socket_servidor = -1;
+    int err;
+    struct addrinfo hints, *servinfo = NULL;
 
-	return socket_cliente;
+    memset(&hints, 0, sizeof(hints));
+    hints.ai_family   = AF_INET;
+    hints.ai_socktype = SOCK_STREAM;
+    hints.ai_flags    = AI_PASSIVE;
+
+    err = getaddrinfo(NULL, puerto, &hints, &servinfo);
+    if (err != 0) {
+        log_error(logger, "getaddrinfo: %s", gai_strerror(err));
+        exit(EXIT_FAILURE);
+    }
+
+    socket_servidor = socket(servinfo->ai_family, servinfo->ai_socktype, servinfo->ai_protocol);
+    check(socket_servidor, logger, "socket",socket_servidor, servinfo);
+
+    err = setsockopt(socket_servidor, SOL_SOCKET, SO_REUSEPORT, &(int){1}, sizeof(int));
+    check(err,logger, "setsockopt",  socket_servidor, servinfo);
+
+    err = bind(socket_servidor, servinfo->ai_addr, servinfo->ai_addrlen);
+    check(err,logger, "bind",socket_servidor, servinfo);
+
+    err = listen(socket_servidor, SOMAXCONN);
+
+    check(err,logger, "listen",socket_servidor, servinfo);
+
+    freeaddrinfo(servinfo);
+    log_info(logger, "Server: %s", mensaje);
+    return socket_servidor;
 }
 
+int esperar_cliente(int socket_servidor, t_log *logger, char *mensaje){
+    int socket_cliente = accept(socket_servidor, NULL, NULL);
+    if (socket_cliente == -1) {
+        log_error(logger, "accept: %s", strerror(errno));
+        return -1;
+    }
+    log_info(logger, "%s", mensaje);
+    return socket_cliente;
+}
 
-int recibir_operacion(int socket_cliente)
-{
+int recibir_operacion(int socket_cliente){
 	int cod_op;
 	if(recv(socket_cliente, &cod_op, sizeof(int), MSG_WAITALL) > 0)
 		return cod_op;

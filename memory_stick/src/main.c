@@ -1,4 +1,5 @@
 #include <utils/hello.h>
+#include <utils/conexion.h>
 
 int main(int argc, char* argv[]) {
 
@@ -22,10 +23,7 @@ int main(int argc, char* argv[]) {
     int cliente = esperar_cliente(server_memory_stick,logger,"Se conecto el cliente");
 
 
-    
-    
-
-
 
     return 0;
 }
+
