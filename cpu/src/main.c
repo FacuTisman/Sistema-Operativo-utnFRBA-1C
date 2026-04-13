@@ -26,6 +26,12 @@ int main(int argc, char* argv[]) {
     int conexion_memory_stick = crear_conexion(ip_memory_stick,puerto_memory_stick);
 
     
+    //Cliente
+
+    enviar_mensaje("Hola desde CPU",conexion_scheduler);
+
+
+    
     return 0;
 }
 
