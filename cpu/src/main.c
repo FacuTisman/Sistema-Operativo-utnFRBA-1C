@@ -30,6 +30,8 @@ int main(int argc, char* argv[]) {
 
     enviar_mensaje("Hola desde CPU",conexion_scheduler);
 
+    paquete(conexion_scheduler);
+
 
     
     return 0;

@@ -20,6 +20,7 @@ int main(int argc, char* argv[]) {
     ip_memory = config_get_string_value(config,"IP_MEMORY");
     char *puerto_kernel_memory= config_get_string_value(config,"PUERTO_MEMORY");
     conexion = crear_conexion(ip_memory,puerto_kernel_memory);
+
 	enviar_mensaje("kernel scheduler",conexion);
     
 
@@ -29,9 +30,6 @@ int main(int argc, char* argv[]) {
     puerto_escucha = config_get_string_value(config,"PUERTO_ESCUCHA");
     
     int server_kernel_scheduler= iniciar_servidor(logger,puerto_escucha,"Scheduler conectado");
-
-	
-    //ESO
 
     // Servidor
 
