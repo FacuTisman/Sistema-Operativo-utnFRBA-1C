@@ -21,10 +21,30 @@ int main(void) {
 	log_info(logger, "Servidor listo para recibir a los clientes");
 	
 
-    while(1){
-    int cliente = esperar_cliente(server_kernel_memory,logger,"Se conecto el cliente");
+t_list* lista;
 
-    }
+	while (1) {
+		int cliente = esperar_cliente(server_kernel_memory,logger,"Se conecto un cliente");
+
+		int cod_op = recibir_operacion(cliente);
+		switch (cod_op) {
+		case MENSAJE:
+			recibir_mensaje(cliente,logger);
+			break;
+		case PAQUETE:
+			lista = recibir_paquete(cliente);
+			log_info(logger, "Me llegaron los siguientes valores:\n");
+			list_iterate(lista, (void*) iterator);
+			break;
+		case -1:
+			log_error(logger, "el cliente se desconecto. Terminando servidor");
+			return EXIT_FAILURE;
+		default:
+			log_warning(logger,"Operacion desconocida. No quieras meter la pata");
+			break;
+		}
+	}
+	return EXIT_SUCCESS;
     //Se tiene que poder diferenciar luego de la entrada de donde viene el cliente 
 
     //log_info(logger, "Servidor listo para recibir al cliente (cpu)");

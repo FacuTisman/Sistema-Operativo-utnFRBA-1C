@@ -1,5 +1,5 @@
 #include"conexion.h"
-
+#include <errno.h>
 //PARTE CLIENTE
 
 void* serializar_paquete(t_paquete* paquete, int bytes)
@@ -113,60 +113,56 @@ void liberar_conexion(int socket_cliente)
 
 //PARTE SERVIDOR
 
+void check(int x, t_log *logger, char *mensaje, int socket_servidor, struct addrinfo *servinfo)
+{
+    if (x == -1) {
+        log_error(logger, "%s: %s", mensaje, strerror(errno));
+        if (socket_servidor != -1) close(socket_servidor);
+        if (servinfo != NULL)      freeaddrinfo(servinfo);
+        exit(EXIT_FAILURE);
+    }
+}
+
+void iterator(char* value,t_log* logger) {
+	log_info(logger,"%s", value);
+}
+
+
 int iniciar_servidor(t_log *logger, char *puerto, char *mensaje)
 {
-    int socket_servidor;
+    int socket_servidor = -1;
     int err;
-    struct addrinfo hints, *servinfo;
+    struct addrinfo hints, *servinfo = NULL;
 
     memset(&hints, 0, sizeof(hints));
-    hints.ai_family = AF_INET;
+    hints.ai_family   = AF_INET;
     hints.ai_socktype = SOCK_STREAM;
-    hints.ai_flags = AI_PASSIVE;
+    hints.ai_flags    = AI_PASSIVE;
 
     err = getaddrinfo(NULL, puerto, &hints, &servinfo);
     if (err != 0) {
         log_error(logger, "getaddrinfo: %s", gai_strerror(err));
-        return -1;
+        exit(EXIT_FAILURE);
     }
 
-    socket_servidor = socket(servinfo->ai_family,
-                             servinfo->ai_socktype,
-                             servinfo->ai_protocol);
-    if (socket_servidor == -1) {
-        log_error(logger, "socket: %s", strerror(errno));
-        freeaddrinfo(servinfo);
-        return -1;
-    }
+    socket_servidor = socket(servinfo->ai_family, servinfo->ai_socktype, servinfo->ai_protocol);
+    check(socket_servidor, logger, "socket",socket_servidor, servinfo);
 
     err = setsockopt(socket_servidor, SOL_SOCKET, SO_REUSEPORT, &(int){1}, sizeof(int));
-    if (err == -1) {
-        log_error(logger, "setsockopt: %s", strerror(errno));
-        close(socket_servidor);
-        freeaddrinfo(servinfo);
-        return -1;
-    }
+    check(err,logger, "setsockopt",  socket_servidor, servinfo);
 
     err = bind(socket_servidor, servinfo->ai_addr, servinfo->ai_addrlen);
-    if (err == -1) {
-        log_error(logger, "bind: %s", strerror(errno));
-        close(socket_servidor);
-        freeaddrinfo(servinfo);
-        return -1;
-    }
+    check(err,logger, "bind",socket_servidor, servinfo);
 
     err = listen(socket_servidor, SOMAXCONN);
-    if (err == -1) {
-        log_error(logger, "listen: %s", strerror(errno));
-        close(socket_servidor);
-        freeaddrinfo(servinfo);
-        return -1;
-    }
+
+    check(err,logger, "listen",socket_servidor, servinfo);
 
     freeaddrinfo(servinfo);
     log_info(logger, "Server: %s", mensaje);
     return socket_servidor;
 }
+
 
 int esperar_cliente(int socket_servidor, t_log *logger, char *mensaje)
 {

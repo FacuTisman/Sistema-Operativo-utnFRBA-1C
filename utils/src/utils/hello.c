@@ -1,5 +1,6 @@
 #include <utils/hello.h>
-#include <utils/conexionCli.h>
+#include <utils/conexion.h>
+
 void saludar(char* quien) {
     printf("Hola desde %s!!\n", quien);
 }

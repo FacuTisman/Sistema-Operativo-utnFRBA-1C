@@ -1,5 +1,5 @@
-#ifndef CONEXIONSV_H_
-#define CONEXIONSV_H_
+#ifndef CONEXION_H_
+#define CONEXION_H_
 
 #include<stdio.h>
 #include<stdlib.h>
@@ -42,6 +42,8 @@ void eliminar_paquete(t_paquete* paquete);
 
 //PARTE SERVIDOR
 void* recibir_buffer(int*, int);
+void check(int , t_log *, char*, int, struct addrinfo *);
+void iterator(char*, t_log*);
 
 int iniciar_servidor(t_log *,char*,char*);
 int esperar_cliente(int,t_log *,char*);
@@ -49,4 +51,4 @@ t_list* recibir_paquete(int);
 void recibir_mensaje(int,t_log *);
 int recibir_operacion(int);
 
-#endif /* CONEXIONSV_H_ */
+#endif /* CONEXION_H_ */

@@ -20,6 +20,7 @@ int main(int argc, char* argv[]) {
     ip_memory = config_get_string_value(config,"IP_MEMORY");
     char *puerto_kernel_memory= config_get_string_value(config,"PUERTO_MEMORY");
     conexion = crear_conexion(ip_memory,puerto_kernel_memory);
+	enviar_mensaje("kernel scheduler",conexion);
     
 
 //  PARTE SERVIDOR 
@@ -29,9 +30,7 @@ int main(int argc, char* argv[]) {
     
     int server_kernel_scheduler= iniciar_servidor(logger,puerto_escucha,"Scheduler conectado");
 
-    log_info(logger, "Servidor listo para recibir al cliente (cpu)");
-
-	int cliente = esperar_cliente(server_kernel_scheduler,logger,"Se conecto un cliente");
+	
     //ESO
 
     // Servidor
@@ -41,13 +40,15 @@ int main(int argc, char* argv[]) {
 	t_list* lista;
 
 	while (1) {
-		int cod_op = recibir_operacion(cliente_fd);
+		int cliente = esperar_cliente(server_kernel_scheduler,logger,"Se conecto un cliente");
+
+		int cod_op = recibir_operacion(cliente);
 		switch (cod_op) {
 		case MENSAJE:
-			recibir_mensaje(cliente_fd,logger);
+			recibir_mensaje(cliente,logger);
 			break;
 		case PAQUETE:
-			lista = recibir_paquete(cliente_fd,logger);
+			lista = recibir_paquete(cliente);
 			log_info(logger, "Me llegaron los siguientes valores:\n");
 			list_iterate(lista, (void*) iterator);
 			break;
