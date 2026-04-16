@@ -17,6 +17,9 @@ int main(int argc, char* argv[]) {
     char *puerto_scheduler= config_get_string_value(config,"PUERTO_SCHEDULER");
     conexion = crear_conexion(ip_scheduler,puerto_scheduler);
     
+    log_info(logger,"Conectado al kernel scheduler");
+
+    enviar_mensaje("hola soy el i/o",conexion);
 
     return 0;
 }

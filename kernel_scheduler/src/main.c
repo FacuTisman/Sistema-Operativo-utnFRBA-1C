@@ -3,6 +3,7 @@
 
 int main(int argc, char* argv[]) {
 
+	t_modulo codigo=KERNEL_SCHEDULER;
     t_log* logger;
 	t_config* config;
     int conexion;
@@ -21,7 +22,9 @@ int main(int argc, char* argv[]) {
     char *puerto_kernel_memory= config_get_string_value(config,"PUERTO_MEMORY");
     conexion = crear_conexion(ip_memory,puerto_kernel_memory);
 
-	enviar_mensaje("kernel scheduler",conexion);
+	//send(conexion,&codigo, sizeof(t_modulo), 0);
+
+	enviar_mensaje("hola soy el kernel scheduler",conexion);
     
 
 //  PARTE SERVIDOR 

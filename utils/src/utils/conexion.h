@@ -18,6 +18,14 @@ typedef enum
 	PAQUETE
 }op_code;
 
+typedef enum{
+	KERNEL_SCHEDULER,
+	KERNEL_MEMORY,
+	CPU,
+	IO,
+	SWAP
+}t_modulo;
+
 typedef struct
 {
 	int size;
@@ -28,7 +36,9 @@ typedef struct
 {
 	op_code codigo_operacion;
 	t_buffer* buffer;
+	//t_modulo codigo_modulo;
 } t_paquete;
+
 
 //PARTE CLIENTE
 

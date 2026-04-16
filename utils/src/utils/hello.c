@@ -18,8 +18,6 @@ t_log* iniciar_logger(char * nombre_archivo, char* nombre_proceso)
 }
 
 
-
-
 t_config* iniciar_config(void)
 {
 	t_config* nuevo_config= config_create("cliente.config");
@@ -80,7 +78,3 @@ void terminar_programa(int conexion, t_log* logger, t_config* config)
 	log_destroy(logger);
 	config_destroy(config);
 }
-
-/* void iterator(char* value) {
-	log_info(logger,"%s", value);
-	} */

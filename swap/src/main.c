@@ -16,6 +16,9 @@ int main(int argc, char* argv[]) {
     char* ip_memory = config_get_string_value(config,"IP_MEMORY");
     char *puerto_kernel_memory= config_get_string_value(config,"PUERTO_MEMORY");
     conexion = crear_conexion(ip_memory,puerto_kernel_memory);
-    
+    log_info(logger,"Conectado al kernel memory");
+    enviar_mensaje("hola soy el swap",conexion);
+
+
     return 0;
 }
