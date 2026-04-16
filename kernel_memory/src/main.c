@@ -5,6 +5,7 @@
 
 int main(void) {
 
+	t_modulo *quien;
     t_log* logger;
 	t_config* config;
     int conexion;
@@ -14,7 +15,6 @@ int main(void) {
     config= config_create("kernel_memory.config");
 
     //Servidor (abrir conexiones para los clientes Scheduler,Memory Stick,Swap y CPU )
-    
     puerto_escucha= config_get_string_value(config,"PUERTO_ESCUCHA");
     int server_kernel_memory = iniciar_servidor(logger,puerto_escucha,"Kernel conectado");
 
@@ -22,6 +22,7 @@ int main(void) {
 	
 
 t_list* lista;
+	//recv(server_kernel_memory,quien,  sizeof(t_modulo), 0);
 
 	while (1) {
 		int cliente = esperar_cliente(server_kernel_memory,logger,"Se conecto un cliente");
@@ -44,12 +45,7 @@ t_list* lista;
 			break;
 		}
 	}
-	return EXIT_SUCCESS;
-    //Se tiene que poder diferenciar luego de la entrada de donde viene el cliente 
-
-    //log_info(logger, "Servidor listo para recibir al cliente (cpu)");
-    //int cliente_cpu = esperar_cliente(server_kernel_memory,logger);
-    
+	return EXIT_SUCCESS;    
 	
 }
 
