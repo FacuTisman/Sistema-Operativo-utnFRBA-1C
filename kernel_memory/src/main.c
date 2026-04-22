@@ -1,47 +1,48 @@
-#include <utils/hello.h>
-#include <utils/conexion.h>
+#include "inicializador.h"
+
 
 // t_log* logger;
 
-int main(void) {
+int main(int argc, char* argv[]) {
 
-	t_modulo *quien;
-    t_log* logger;
-	t_config* config;
     int conexion;
-    char* puerto_escucha;
-
-    logger = iniciar_logger("kernel_memory.log","LOGGER_KERNEL_MEMORY");
-    config= config_create("kernel_memory.config");
-
-    //Servidor (abrir conexiones para los clientes Scheduler,Memory Stick,Swap y CPU )
-    puerto_escucha= config_get_string_value(config,"PUERTO_ESCUCHA");
-    int server_kernel_memory = iniciar_servidor(logger,puerto_escucha,"Kernel conectado");
-
-	log_info(logger, "Servidor listo para recibir a los clientes");
 	
+	if(argc < 1){
+		printf("Uso: %s [archivo config\n]",argv[0]);
+		exit(EXIT_FAILURE);
+	}
+	
+	archivo_config = strdup(argv[1]);
+	//archivo_config = "kernel_memory.config";
+	
+	//inicalizar_logs();
+	//incializar_config();
 
-t_list* lista;
+	memory_config = config_create(archivo_config);
+	memory_logger = log_create("kernel_memory.log","LOGGER_KERNEL_MEMORY",true,LOG_LEVEL_INFO);    
+	PUERTO_ESCUCHA = config_get_string_value(memory_config,"PUERTO_ESCUCHA");
+    
+	//Iniciar Conexion de servidor
+	server_kernel_memory = iniciar_servidor(memory_logger,PUERTO_ESCUCHA,"Kernel conectado");
+	log_info(memory_logger, "Servidor listo para recibir a los clientes");
+	
+	
+	t_list* lista;
 	//recv(server_kernel_memory,quien,  sizeof(t_modulo), 0);
 
 	while (1) {
-		int cliente = esperar_cliente(server_kernel_memory,logger,"Se conecto un cliente");
+		int cliente = esperar_cliente(server_kernel_memory,memory_logger,"Se conecto un cliente");
 
 		int cod_op = recibir_operacion(cliente);
 		switch (cod_op) {
 		case MENSAJE:
-			recibir_mensaje(cliente,logger);
-			break;
-		case PAQUETE:
-			lista = recibir_paquete(cliente);
-			log_info(logger, "Me llegaron los siguientes valores:\n");
-			list_iterate(lista, (void*) iterator);
+			recibir_mensaje(cliente,memory_logger);
 			break;
 		case -1:
-			log_error(logger, "el cliente se desconecto. Terminando servidor");
+			log_error(memory_logger, "el cliente se desconecto. Terminando servidor");
 			return EXIT_FAILURE;
 		default:
-			log_warning(logger,"Operacion desconocida. No quieras meter la pata");
+			log_warning(memory_logger,"Operacion desconocida. No quieras meter la pata");
 			break;
 		}
 	}
