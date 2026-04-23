@@ -3,11 +3,11 @@
 
 #include <utils/hello.h>
 #include <utils/conexion.h>
+#include <pthread.h>
 
 //variable globales
 extern t_config* memory_config;
 extern t_log* memory_logger;
-extern t_modulo *quien;
 extern char* archivo_config;
 extern char* PUERTO_ESCUCHA;
 extern char* LOG_LEVEL;
@@ -18,5 +18,6 @@ extern int server_kernel_memory;
 
 void inicalizar_logs();
 void incializar_config();
+void *atender_cliente(void* socket);
 
 #endif

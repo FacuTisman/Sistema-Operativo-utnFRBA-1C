@@ -43,11 +43,11 @@ int crear_conexion(char *ip, char* puerto)
 	return socket_cliente;
 }
 
-void enviar_mensaje(char* mensaje, int socket_cliente)
+void enviar_mensaje(int cod_op, char* mensaje, int socket_cliente)
 {
 	t_paquete* paquete = malloc(sizeof(t_paquete));
 
-	paquete->codigo_operacion = MENSAJE;
+	paquete->codigo_operacion = cod_op;
 	paquete->buffer = malloc(sizeof(t_buffer));
 	paquete->buffer->size = strlen(mensaje) + 1;
 	paquete->buffer->stream = malloc(paquete->buffer->size);
@@ -127,7 +127,6 @@ void iterator(char* value,t_log* logger) {
 	log_info(logger,"%s", value);
 }
 
-
 int iniciar_servidor(t_log *logger, char *puerto, char *mensaje)
 {
     int socket_servidor = -1;
@@ -167,7 +166,8 @@ int iniciar_servidor(t_log *logger, char *puerto, char *mensaje)
 int esperar_cliente(int socket_servidor, t_log *logger, char *mensaje)
 {
     int socket_cliente = accept(socket_servidor, NULL, NULL);
-    if (socket_cliente == -1) {
+    
+	if (socket_cliente == -1) {
         log_error(logger, "accept: %s", strerror(errno));
         return -1;
     }

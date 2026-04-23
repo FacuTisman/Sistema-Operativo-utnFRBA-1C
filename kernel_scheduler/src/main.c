@@ -3,7 +3,6 @@
 
 int main(int argc, char* argv[]) {
 
-	t_modulo codigo=KERNEL_SCHEDULER;
     t_log* logger;
 	t_config* config;
     int conexion;
@@ -24,8 +23,7 @@ int main(int argc, char* argv[]) {
 
 	//send(conexion,&codigo, sizeof(t_modulo), 0);
 
-	enviar_mensaje("hola soy el kernel scheduler",conexion);
-    
+	enviar_mensaje(KERNEL_SCHEDULER,"hola soy el kernel scheduler",conexion);
 
 //  PARTE SERVIDOR 
 //  Cliente CPU y IO

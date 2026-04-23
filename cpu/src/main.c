@@ -35,9 +35,9 @@ int main(int argc, char* argv[]) {
 
     paquete(conexion_scheduler);
 
-    enviar_mensaje("Hola desde cpu", conexion_memory);
+    enviar_mensaje(CPU,"Hola desde cpu", conexion_memory);
     
-    enviar_mensaje("Hola desde CPU",conexion_memory_stick);
+    enviar_mensaje(CPU,"Hola desde CPU",conexion_memory_stick);
     
     return 0;
 }

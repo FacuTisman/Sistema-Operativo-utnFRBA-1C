@@ -3,7 +3,6 @@
 //variable globales
 t_config* memory_config;
 t_log* memory_logger;
-t_modulo *quien;
 char* archivo_config;
 char* PUERTO_ESCUCHA;
 char* LOG_LEVEL;

@@ -14,17 +14,22 @@
 
 typedef enum
 {
-	MENSAJE,
-	PAQUETE
+	ESO
+}t_modulo;
+
+typedef enum
+{
+	MENSAJE = 1,
+	PAQUETE = 2,
+	KERNEL_SCHEDULER = 3,
+	KERNEL_MEMORY = 4,
+	MEMORY_STICK = 5,
+	CPU = 6,
+	IO = 7,
+	SWAP = 8
+
 }op_code;
 
-typedef enum{
-	KERNEL_SCHEDULER,
-	KERNEL_MEMORY,
-	CPU,
-	IO,
-	SWAP
-}t_modulo;
 
 typedef struct
 {
@@ -43,7 +48,7 @@ typedef struct
 //PARTE CLIENTE
 
 int crear_conexion(char* ip, char* puerto);
-void enviar_mensaje(char* mensaje, int socket_cliente);
+void enviar_mensaje(int cod_op, char* mensaje, int socket_cliente);
 t_paquete* crear_paquete(void);
 void agregar_a_paquete(t_paquete* paquete, void* valor, int tamanio);
 void enviar_paquete(t_paquete* paquete, int socket_cliente);
