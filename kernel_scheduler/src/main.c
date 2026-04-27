@@ -23,6 +23,8 @@ int main(int argc, char* argv[]) {
 
 	log_info(scheduler_logger,"## Conectado a Kernel Memory");
 
+	crear_proceso(argv[2]); //funciona, no se por que
+
 	enviar_mensaje(MENSAJE,"hola soy el kernel scheduler",conexion);
 
 //  PARTE SERVIDOR 

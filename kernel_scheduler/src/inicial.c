@@ -1,10 +1,11 @@
 #include "inicial.h"
+#include "planificador.h"
 
 t_log* scheduler_logger;
 t_config* scheduler_config;
 int server_kernel_scheduler;
 pthread_mutex_t lock_contador;
-int contador=-1
+int contador=-1;
 
 void crear_proceso(char* path){
     t_pcb* proceso= malloc(sizeof(t_pcb));
