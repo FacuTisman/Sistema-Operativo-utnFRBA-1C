@@ -17,7 +17,7 @@ void* serializar_paquete(t_paquete* paquete, int bytes)
 	return magic;
 }
 
-int crear_conexion(char *ip, char* puerto)
+int crear_conexion(char *ip, char* puerto, int handshake)
 {
 	struct addrinfo hints;
 	struct addrinfo *server_info;
@@ -40,6 +40,7 @@ int crear_conexion(char *ip, char* puerto)
 
 	freeaddrinfo(server_info);
 
+	send(socket_cliente, &handshake, sizeof(int), 0); //realiza handshake
 	return socket_cliente;
 }
 

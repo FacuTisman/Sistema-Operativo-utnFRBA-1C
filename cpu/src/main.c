@@ -31,13 +31,13 @@ int main(int argc, char* argv[]) {
     
     //Cliente
 
-    enviar_mensaje("Hola desde CPU",conexion_scheduler);
+    enviar_mensaje(MENSAJE,"Hola desde CPU",conexion_scheduler);
 
-    paquete(conexion_scheduler);
+
 
     enviar_mensaje(CPU,"Hola desde cpu", conexion_memory);
     
-    enviar_mensaje(CPU,"Hola desde CPU",conexion_memory_stick);
+    enviar_mensaje(MENSAJE,"Hola desde CPU",conexion_memory_stick);
     
     return 0;
 }

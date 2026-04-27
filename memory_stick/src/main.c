@@ -16,7 +16,7 @@ int main(int argc, char* argv[]) {
 
     log_info(logger,"Conectado al kernel memory");
     
-    enviar_mensaje("Hola desde stick", conexion);
+    enviar_mensaje(MEMORY_STICK,"Hola desde stick", conexion);
 
     //Servidor
     char* puerto_escucha= config_get_string_value(config,"PUERTO_ESCUCHA");

@@ -7,12 +7,58 @@
 #include<commons/log.h>
 #include<commons/string.h>
 #include<commons/config.h>
+#include <stdint.h>
 #include<readline/readline.h>
 /**
 * @brief Imprime un saludo por consola
 * @param quien Módulo desde donde se llama a la función
 * @return No devuelve nada
 */
+typedef struct {
+    uint8_t AX;
+    uint8_t BX;
+    uint8_t CX;
+    uint8_t DX;
+    uint32_t EAX;
+    uint32_t EBX;
+    uint32_t ECX;
+    uint32_t EDX;
+    uint32_t SI;
+    uint32_t DI;
+}t_registrosCpu;
+
+typedef struct {
+    int id_segmento;
+    uint32_t base;
+    uint32_t limite;
+} t_segmento;
+
+typedef struct {
+    uint32_t PC;
+    t_registrosCpu registros;
+    t_list* tabla_segmentos; // lista de t_segmento*(pagina 14- contexto de ejecucion)
+} t_contextoEjecucion;
+
+typedef enum{
+	NEW,
+	READY,
+	RUNNING,
+	BLOCKED,
+	SUSP_BLOCKED,
+	SUSP_READY,
+	EXIT,
+}t_estado;
+
+typedef struct{
+	int pid;
+	t_contextoEjecucion* contexto;
+	t_estado estado;
+	int prioridad;
+	int socket_cpu; 
+	char* path_instrucciones; //achivo de pseudocodigo
+	
+}t_pcb;
+
 void saludar(char* quien);
 
 
