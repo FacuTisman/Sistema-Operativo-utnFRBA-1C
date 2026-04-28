@@ -16,11 +16,15 @@ void crear_proceso(char* path){
     proceso->contexto= NULL; //lo hace el kernel memory
     proceso->estado=NEW;
 
+    
 //supongo que crea paquete para darle a kernel_memory(pag 15 "Creacion de proceso")
     enviar_contexto(pid,path_instrucciones); 
 
 //proceso creado
     log_info(scheduler_logger,"(%d) Se crea el proceso - Estado: NEW", proceso->pid);
+
+    queue_push(cola_new,proceso);
+    
 }
 
 int asignar_pid(){
