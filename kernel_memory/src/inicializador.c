@@ -16,4 +16,6 @@ void incializar_logs(){
 void incializar_config(){
 
     PUERTO_ESCUCHA = config_get_string_value(memory_config,"PUERTO_ESCUCHA");
+
+
 }

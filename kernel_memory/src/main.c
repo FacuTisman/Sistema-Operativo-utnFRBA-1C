@@ -1,10 +1,6 @@
 #include "inicializador.h"
 
-
-// t_log* logger;
-
 int main(int argc, char* argv[]) {
-
 	
 	if(argc < 2){
 		printf("Uso: %s [archivo config\n]",argv[0]);
@@ -12,53 +8,47 @@ int main(int argc, char* argv[]) {
 	}
 	
 	archivo_config = strdup(argv[1]);
-	//archivo_config = "kernel_memory.config";
 	
-	//inicalizar_logs();
-	//incializar_config();
-
-	memory_config = config_create(archivo_config);
-	memory_logger = log_create("kernel_memory.log","LOGGER_KERNEL_MEMORY",true,LOG_LEVEL_INFO);    
-	PUERTO_ESCUCHA = config_get_string_value(memory_config,"PUERTO_ESCUCHA");
+	inicalizar_logs();
+	incializar_config();
     
 	//Iniciar Conexion de servidor
 	server_kernel_memory = iniciar_servidor(memory_logger,PUERTO_ESCUCHA,"Kernel conectado");
 	log_info(memory_logger, "Servidor listo para recibir a los clientes");
-	
 
 
 	//recv(server_kernel_memory,quien,  sizeof(t_modulo), 0);
 
-	while (1) {
-		int socket_cliente = esperar_cliente(server_kernel_memory,memory_logger,"Se conecto un cliente");
 
-		int* socket_cliente_ptr = malloc(sizeof(int));
-		*socket_cliente_ptr = socket_cliente;
+	pthread_t hilo_clientes;
+	pthread_create(&hilo_clientes,NULL,atender_cliente,socket_cliente_ptr);
+	pthread_detach(hilo_clientes);
 
-		pthread_t hilo;
-		pthread_create(&hilo,NULL,atender_cliente,socket_cliente_ptr);
-		pthread_detach(hilo);
-
-	}
-	return EXIT_SUCCESS;    
+	//return EXIT_SUCCESS;    
 	
 }
 
 void *atender_cliente(void* socket){
-	int socket_cliente = *(int*) socket;
-
-	free(socket);
-
 	
-		int cod_op_handshake = recibir_operacion(socket_cliente);
-		printf("%d",cod_op_handshake);
+	while (1) {
+		
+		int cod_op_handshake;
 
-//HANDSHAKE (UNICA VEZ)
+		int* socket_cliente = malloc(sizeof(int));
+		*socket_cliente = esperar_cliente(server_kernel_memory,memory_logger,"Se conecto un cliente");
+
+		cod_op_handshake = recibir_operacion(socket_cliente);
+		//printf("%d",cod_op_handshake);
 
 		switch (cod_op_handshake) {
 
 		case CPU:
 			log_info(memory_logger,"## CPU <ID CPU> Conectada");
+			
+			pthread_t hilo_cpu;
+			pthread_create(&hilo_cpu,NULL,atender_cpu,socket_cliente);
+			pthread_detach(hilo_cpu);
+
 			break;
 		case MEMORY_STICK:
 			log_info(memory_logger,"## Memory Stick de <TAMANIO> bytes Conectada");
@@ -68,6 +58,11 @@ void *atender_cliente(void* socket){
 			break;
 		case KERNEL_SCHEDULER:
 			log_info(memory_logger,"## Se conecto Kernel Scheduler - FD del socket:<FD_DEL_SOCKET>");
+			
+			pthread_t hilo_scheduler;
+			pthread_create(&hilo_scheduler,atender_scheduler,socket_cliente);
+			pthread_detach(hilo_scheduler);
+
 			break;
 		case -1:
 			log_error(memory_logger, "No existe Handshake");
@@ -77,7 +72,9 @@ void *atender_cliente(void* socket){
 			liberar_conexion(socket_cliente);
 			break;
 		}
-	
+	}
+
+	/*
 	t_list* lista;
 		while (1) {
 
@@ -98,10 +95,62 @@ void *atender_cliente(void* socket){
 			log_warning(memory_logger,"Operacion desconocida. No quieras meter la pata");
 			break;
 		}
-	}
+	}*/
+
 	return EXIT_SUCCESS;
 
 }
+
+void* atender_cpu(void* socket){
+	int socket_cliente = *(int *) socket;
+
+	free(socket);
+
+	int cod_op;
+
+	while(1){
+		case OBTENER_INSTRUCCION:
+			break;
+		case OBTENER_CONTEXTO:
+			break;
+		case GUARDAR_CONTEXTO:
+			break;
+
+		default:
+			log_warning(memory_logger, "Operacion desconocida para CPU");
+			break;
+	}
+
+	//log_warning(memory_logger, "CPU desconectada");
+	//liberar_conexion(socket_cliente); 
+
+}
+
+void* atender_scheduler(void* socket){
+	int socket_cliente = *(int *) socket;
+
+	free(socket);
+
+	int cod_op;
+
+	while(1){
+		case CREAR_PROCESO:
+			break;
+		case CREAR_SEGMENTO:
+			break;
+		case ELIMINAR_SEGMENTO:
+			break;
+
+		default:
+			log_warning(memory_logger, "Operacion desconocida para CPU");
+			break;
+	}
+
+	//log_warning(memory_logger, "CPU desconectada");
+	//liberar_conexion(socket_cliente); 
+
+}
+
 
 
 
