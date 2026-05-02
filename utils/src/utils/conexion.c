@@ -228,3 +228,7 @@ t_list* recibir_paquete(int socket_cliente)
 	free(buffer);
 	return valores;
 }
+
+void enviar_pid(int pid){
+	//nohice xd
+}

@@ -93,12 +93,16 @@ void planificador_corto_plazo
     { // hay que cambiar este while para que se ejecute cuando solo tenga algo para hacer
         // Compruebo si hay procesos en ready, si no hay salgo
         if list_is_empty (cola_ready) 
-            break;
+            continue;
 
-        if(t_cpu *cpu = obtener_cpu_libre()); // esta cpu la debo buscar solo si paso de ready a running.
+        t_cpu *cpu = obtener_cpu_libre(); // esta cpu la debo buscar solo si paso de ready a running.
+        if (cpu==NULL) 
+            continue;
 
         t_pcb* proceso=seleccionar_algoritmo();
+        
 
+        
         cambiar_estado(proceso, EXEC);
 
         send(cpu->socket, &proceso->pid, sizeof(int), 0);

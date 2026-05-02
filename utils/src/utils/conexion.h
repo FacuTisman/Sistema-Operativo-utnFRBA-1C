@@ -36,6 +36,7 @@ typedef enum
 	OBTENER_CONTEXTO,
 	GUARDAR_CONTEXTO
 
+
 }op_code;
 
 
@@ -62,6 +63,7 @@ void agregar_a_paquete(t_paquete* paquete, void* valor, int tamanio);
 void enviar_paquete(t_paquete* paquete, int socket_cliente);
 void liberar_conexion(int socket_cliente);
 void eliminar_paquete(t_paquete* paquete);
+void enviar_pid(int pid);
 
 //PARTE SERVIDOR
 void* recibir_buffer(int*, int);
