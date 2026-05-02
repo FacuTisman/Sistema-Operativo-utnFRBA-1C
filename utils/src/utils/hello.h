@@ -51,13 +51,18 @@ typedef enum{
 
 typedef struct{
 	int pid;
-	t_contextoEjecucion* contexto;
 	t_estado estado;
 	int prioridad;
-	int socket_cpu; 
 	char* path_instrucciones; //achivo de pseudocodigo
-	
 }t_pcb;
+
+
+typedef struct 
+{
+    int socket_cpu;
+    int pid_ejecutandoce; // -1 no se ejecuta nada
+    int estado_ocupacion; // 1 ocupada, 0 desocupada
+}t_cpu;
 
 void saludar(char* quien);
 

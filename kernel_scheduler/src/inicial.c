@@ -13,7 +13,6 @@ void crear_proceso(char* path){
     proceso->path_instrucciones=path;
     proceso->prioridad=0; //no se si esta bien
     proceso->socket_cpu= -1; //todavia no esta conectado
-    proceso->contexto= NULL; //lo hace el kernel memory
     proceso->estado=NEW;
 
     
