@@ -1,30 +1,101 @@
 #include "ciclo_instruccion.h"
 
-
 int esperar_procesos_del_scheduler(int socket_scheduler){
     int pid= recibir_operacion(socket_scheduler);
     return pid;
 }
 
 t_contextoEjecucion* solicitar_contexto(int socket_memory, int pid){
-    enviar_pid(int pid);
+    t_paquete* enviar_pid=crear_paquete(OBTENER_CONTEXTO);
+    agregar_a_paquete(enviar_pid, &pid,sizeof(int));
+    enviar_paquete(enviar_pid,socket_memory);
+    eliminar_paquete(enviar_pid);
     
     t_contextoEjecucion* contexto = recibir_paquete(socket_memory);
     return contexto;
 }
 
-char* fetch(t_contextoEjecucion* contexto){
+bool check_interrupt(int pid){
+    int hay_interrupcion;
+    
+}
 
+char* fetch(t_contextoEjecucion* contexto, int socket_memory){
+    t_paquete* paquete_instruccion=crear_paquete(OBTENER_INSTRUCCION);
+    
+    agregar_a_paquete(paquete_instruccion, &contexto->PC,sizeof(int));
+    agregar_a_paquete(paquete_instruccion, &contexto->pid,sizeof(int));
+
+    enviar_paquete(paquete_instruccion, socket_memory);
+    eliminar_paquete(paquete_instruccion);
+    
+    t_list* valores= recibir_paquete(socket_memory);
+    char* instruccion_recibida = strdup((char*) list_get(valores, 0));
+    list_destroy_and_destroy_elements(valores, free);
+    return instruccion_recibida;
 }
 
 void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion){
+    char** partes = string_split(instruccion, " ");
+    char* operacion = partes[0];
 
+    t_instruccion_cpu tipo = obtener_tipo_instruccion(operacion);
+
+    switch(tipo){
+
+        case NOOP:
+            // No hace nada. Al final se incrementa PC.
+            break;
+
+        case SET: 
 }
 
-void ejecutar_ciclo_instruccion(t_contextoEjecucion* contexto, int pid){
-    while(!check_interrupt(pid)){
-        char* instruccion= fetch(contexto);
+void ejecutar_ciclo_instruccion(t_contextoEjecucion* contexto, int socket_memory){
+    while(!check_interrupt(contexto->pid)){
+        char* instruccion= fetch(contexto, socket_memory);
         decode_y_execute(contexto,instruccion);
+        contexto->PC;
     }
+    actualizarContexto(contexto, socket_memory);
 }
 
+void actualizarContexto(t_contextoEjecucion* contexto, int socket_memory){
+    t_paquete* contexto_actualizado= crear_paquete(ACTUALIZAR_CONTEXTO);
+    agregar_a_paquete(contexto_actualizado, contexto,sizeof(t_contextoEjecucion));
+    enviar_paquete(contexto_actualizado, socket_memory);
+    eliminar_paquete(contexto_actualizado);
+}
+
+
+
+
+
+
+t_instruccion_cpu obtener_tipo_instruccion(char* operacion) {
+    if (strcmp(operacion, "NOOP") == 0) return NOOP;
+
+    if (strcmp(operacion, "SET") == 0) return SET;
+    if (strcmp(operacion, "SUM") == 0) return SUM;
+    if (strcmp(operacion, "SUB") == 0) return SUB;
+    if (strcmp(operacion, "JNZ") == 0) return JNZ;
+
+    if (strcmp(operacion, "MOV_IN") == 0) return MOV_IN;
+    if (strcmp(operacion, "MOV_OUT") == 0) return MOV_OUT;
+    if (strcmp(operacion, "COPY_MEM") == 0) return COPY_MEM;
+
+    if (strcmp(operacion, "MUTEX_CREATE") == 0) return MUTEX_CREATE;
+    if (strcmp(operacion, "MUTEX_LOCK") == 0) return MUTEX_LOCK;
+    if (strcmp(operacion, "MUTEX_UNLOCK") == 0) return MUTEX_UNLOCK;
+
+    if (strcmp(operacion, "MEM_ALLOC") == 0) return MEM_ALLOC;
+    if (strcmp(operacion, "MEM_FREE") == 0) return MEM_FREE;
+
+    if (strcmp(operacion, "SLEEP") == 0) return SLEEP;
+    if (strcmp(operacion, "STDIN") == 0) return STDIN;
+    if (strcmp(operacion, "STDOUT") == 0) return STDOUT;
+
+    if (strcmp(operacion, "INIT_PROC") == 0) return INIT_PROC;
+    if (strcmp(operacion, "EXIT") == 0) return EXIT;
+
+    return DESCONOCIDA;
+}
