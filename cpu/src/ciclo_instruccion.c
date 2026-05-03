@@ -15,8 +15,12 @@ t_contextoEjecucion* solicitar_contexto(int socket_memory, int pid){
     return contexto;
 }
 
-bool check_interrupt(int pid){
-    int hay_interrupcion;
+bool check_interrupt(int pid, int socket_scheduler){
+    int hay_interrupcion= recibir_interrupcion(socket_scheduler);
+    if(hay_interrupcion >0)
+    {
+        
+    }    
     
 }
 
@@ -54,7 +58,7 @@ void ejecutar_ciclo_instruccion(t_contextoEjecucion* contexto, int socket_memory
     while(!check_interrupt(contexto->pid)){
         char* instruccion= fetch(contexto, socket_memory);
         decode_y_execute(contexto,instruccion);
-        contexto->PC;
+        contexto->PC++;
     }
     actualizarContexto(contexto, socket_memory);
 }

@@ -36,7 +36,11 @@ int main(int argc, char* argv[]) {
 
     // Servidor
 
+	inicializar_planificador(); //crea las colas e incia los semaforos
 
+	pthread_t hilo_largo_plazo;
+	pthread_create(&hilo_largo_plazo, NULL, planificador_largo_plazo, NULL);
+	pthread_detach(&hilo_largo_plazo);  
 
 	while (1) {
 		int socket_cliente = esperar_cliente(server_kernel_scheduler,scheduler_logger,"Se conecto un cliente");

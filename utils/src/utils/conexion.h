@@ -40,7 +40,12 @@ typedef enum
 	OBTENER_CONTEXTO,
 	ACTUALIZAR_CONTEXTO,
 	LEER_MEMORIA, 
-    ESCRIBIR_MEMORIA
+    ESCRIBIR_MEMORIA,
+
+	//INTERRUPCIONES
+	FIN_QUANTUM,
+	DESALOJO_PRIORIDAD,
+	COMPACTACION
 
 }op_code;
 
@@ -74,7 +79,7 @@ void eliminar_paquete(t_paquete* paquete);
 void* recibir_buffer(int*, int);
 void check(int , t_log *, char*, int, struct addrinfo *);
 void iterator(char*, t_log*);
-
+int recibir_interrupcion(int socket_cliente);
 int iniciar_servidor(t_log *,char*,char*);
 int esperar_cliente(int,t_log *,char*);
 t_list* recibir_paquete(int);

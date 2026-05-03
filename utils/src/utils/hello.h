@@ -47,7 +47,7 @@ typedef enum{
 	BLOCKED,
 	SUSP_BLOCKED,
 	SUSP_READY,
-	EXIT,
+	EXIT
 }t_estado;
 
 typedef struct{

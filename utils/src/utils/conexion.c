@@ -188,6 +188,15 @@ int recibir_operacion(int socket_cliente)
 	}
 }
 
+int recibir_interrupcion(int socket_cliente)
+{
+	int interrupcion;
+	recv(socket_cliente, &interrupcion, sizeof(int),MSG_DONTWAIT);
+
+	return interrupcion;
+	
+}
+
 void* recibir_buffer(int* size, int socket_cliente)
 {
 	void * buffer;
