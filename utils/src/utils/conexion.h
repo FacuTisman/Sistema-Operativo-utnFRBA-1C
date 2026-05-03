@@ -29,13 +29,18 @@ typedef enum
 	IO,
 	SWAP,
 	//operaciones
+
+	//SCHEDULER A MEMORY
 	CREAR_PROCESO,
 	CREAR_SEGMENTO,
 	ELIMINAR_SEGMENTO,
+
+	//CPU A MEMORY
 	OBTENER_INSTRUCCION,
 	OBTENER_CONTEXTO,
-	GUARDAR_CONTEXTO
-
+	ACTUALIZAR_CONTEXTO,
+	LEER_MEMORIA, 
+    ESCRIBIR_MEMORIA
 
 }op_code;
 
@@ -58,12 +63,12 @@ typedef struct
 
 int crear_conexion(char* ip, char* puerto, int handshake);
 void enviar_mensaje(int cod_op, char* mensaje, int socket_cliente);
-t_paquete* crear_paquete(void);
+t_paquete* crear_paquete(int operacion);
 void agregar_a_paquete(t_paquete* paquete, void* valor, int tamanio);
 void enviar_paquete(t_paquete* paquete, int socket_cliente);
 void liberar_conexion(int socket_cliente);
 void eliminar_paquete(t_paquete* paquete);
-void enviar_pid(int pid);
+
 
 //PARTE SERVIDOR
 void* recibir_buffer(int*, int);
