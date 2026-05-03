@@ -11,6 +11,16 @@ extern t_log* memory_logger;
 extern char* archivo_config;
 extern char* PUERTO_ESCUCHA;
 extern char* LOG_LEVEL;
+extern char* SCRIPTS_BASEPATH;
+extern t_list* lista_procesos;
+extern pthread_mutex_t  mutex_procesos;
+
+typedef struct{
+    int pid;
+    char* path_instrucciones;
+    t_contextoEjecucion* contexto;
+} t_proceso;
+
 
 //socket
 extern int server_kernel_memory;

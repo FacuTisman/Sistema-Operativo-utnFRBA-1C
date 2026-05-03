@@ -19,9 +19,10 @@ int main(int argc, char* argv[]) {
 
 	//recv(server_kernel_memory,quien,  sizeof(t_modulo), 0);
 
-
+	int socket_cliente = esperar_cliente(server_kernel_memory,memory_logger,"Se conecto un cliente");
+	
 	pthread_t hilo_clientes;
-	pthread_create(&hilo_clientes,NULL,atender_cliente,socket_cliente_ptr);
+	pthread_create(&hilo_clientes,NULL,atender_cliente,socket_cliente);
 	pthread_detach(hilo_clientes);
 
 	//return EXIT_SUCCESS;    
@@ -60,7 +61,7 @@ void *atender_cliente(void* socket){
 			log_info(memory_logger,"## Se conecto Kernel Scheduler - FD del socket:<FD_DEL_SOCKET>");
 			
 			pthread_t hilo_scheduler;
-			pthread_create(&hilo_scheduler,atender_scheduler,socket_cliente);
+			pthread_create(&hilo_scheduler,NULL,atender_scheduler,socket_cliente);
 			pthread_detach(hilo_scheduler);
 
 			break;
@@ -74,29 +75,6 @@ void *atender_cliente(void* socket){
 		}
 	}
 
-	/*
-	t_list* lista;
-		while (1) {
-
-		int cod_op = recibir_operacion(socket_cliente);
-		switch (cod_op) {
-		case MENSAJE:
-			recibir_mensaje(socket_cliente,memory_logger);
-			break;
-		case PAQUETE:
-			lista = recibir_paquete(socket_cliente);
-			log_info(memory_logger, "Me llegaron los siguientes valores:\n");
-			list_iterate(lista, (void*) iterator);
-			break;
-		case -1:
-			log_error(memory_logger, "el cliente se desconecto. Terminando servidor");
-			return EXIT_FAILURE;
-		default:
-			log_warning(memory_logger,"Operacion desconocida. No quieras meter la pata");
-			break;
-		}
-	}*/
-
 	return EXIT_SUCCESS;
 
 }
@@ -109,6 +87,7 @@ void* atender_cpu(void* socket){
 	int cod_op;
 
 	while(1){
+		switch (cod_op) {
 		case OBTENER_INSTRUCCION:
 			break;
 		case OBTENER_CONTEXTO:
@@ -119,6 +98,7 @@ void* atender_cpu(void* socket){
 		default:
 			log_warning(memory_logger, "Operacion desconocida para CPU");
 			break;
+		}
 	}
 
 	//log_warning(memory_logger, "CPU desconectada");
@@ -127,23 +107,43 @@ void* atender_cpu(void* socket){
 }
 
 void* atender_scheduler(void* socket){
-	int socket_cliente = *(int *) socket;
+	int socket_scheduler = *(int *) socket;
 
 	free(socket);
 
 	int cod_op;
 
 	while(1){
-		case CREAR_PROCESO:
-			break;
-		case CREAR_SEGMENTO:
-			break;
-		case ELIMINAR_SEGMENTO:
-			break;
+		switch (cod_op) {
+			case CREAR_PROCESO:
+			    t_list* datos = recibir_paquete(socket_scheduler);
+			    int* pid =list_get(datos,0);
 
-		default:
-			log_warning(memory_logger, "Operacion desconocida para CPU");
-			break;
+			    char* path_relativo = list_get(datos,1);
+			    char* path_completo =malloc(strlen(SCRIPTS_BASEPATH)+strlen(path_relativo) + 2);
+			    sprintf(path_completo, "%s/%s",SCRIPTS_BASEPATH,path_relativo);
+			    t_proceso* nuevo = malloc(sizeof(t_proceso));
+
+			    nuevo->pid = *pid;
+			    nuevo->path_instrucciones = path_completo;
+			    nuevo->contexto = crear_contexto_vacio();
+			    pthread_mutex_lock(&mutex_procesos);
+			    list_add(lista_procesos,nuevo);
+			    pthread_mutext_unlock(&mutex_procesos);
+			    log_info(memory_logger,"## PID: %d - Proceso creado", *pid);
+
+			    list_destroy_and_destroy_elements(datos,free);
+
+				break;
+			case CREAR_SEGMENTO:
+				break;
+			case ELIMINAR_SEGMENTO:
+				break;
+
+			default:
+				log_warning(memory_logger, "Operacion desconocida para CPU");
+				break;
+		}
 	}
 
 	//log_warning(memory_logger, "CPU desconectada");
@@ -151,7 +151,22 @@ void* atender_scheduler(void* socket){
 
 }
 
-
+t_contextoEjecucion* crear_contexto_vacio(){
+	t_contextoEjecucion* ctx = malloc(sizeof(t_contextoEjecucion));
+	ctx->PC = 0;
+	ctx->registros.AX = 0;
+	ctx->registros.BX = 0;
+	ctx->registros.CX = 0;
+	ctx->registros.DX = 0;
+	ctx->registros.EAX = 0;
+	ctx->registros.EBX = 0;
+	ctx->registros.ECX = 0;
+	ctx->registros.EDX = 0;
+	ctx->registros.SI = 0;
+	ctx->registros.DI = 0;
+	ctx->tabla_segmentos = list_create();
+	return ctx;
+}
 
 
 

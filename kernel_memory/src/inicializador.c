@@ -7,6 +7,10 @@ char* archivo_config;
 char* PUERTO_ESCUCHA;
 char* LOG_LEVEL;
 int server_kernel_memory;
+char* SCRIPTS_BASEPATH;
+t_list* lista_procesos;
+pthread_mutex_t  mutex_procesos;
+
 
 void incializar_logs(){
 
@@ -16,6 +20,7 @@ void incializar_logs(){
 void incializar_config(){
 
     PUERTO_ESCUCHA = config_get_string_value(memory_config,"PUERTO_ESCUCHA");
+    SCRIPTS_BASEPATH = config_get_string_value(memory_config,"SCRIPTS_BASEPATH");
 
 
 }
