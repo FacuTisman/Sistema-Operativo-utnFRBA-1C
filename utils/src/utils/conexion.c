@@ -72,10 +72,10 @@ void crear_buffer(t_paquete* paquete)
 	paquete->buffer->stream = NULL;
 }
 
-t_paquete* crear_paquete(void)
+t_paquete* crear_paquete(int operacion)
 {
 	t_paquete* paquete = malloc(sizeof(t_paquete));
-	paquete->codigo_operacion = PAQUETE;
+	paquete->codigo_operacion = operacion;
 	crear_buffer(paquete);
 	return paquete;
 }
@@ -229,6 +229,3 @@ t_list* recibir_paquete(int socket_cliente)
 	return valores;
 }
 
-void enviar_pid(int pid){
-	//nohice xd
-}
