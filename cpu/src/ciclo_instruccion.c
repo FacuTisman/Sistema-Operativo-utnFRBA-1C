@@ -1,5 +1,8 @@
 #include "ciclo_instruccion.h"
 
+
+t_log* logger_cpu = NULL;
+
 int esperar_procesos_del_scheduler(int socket_scheduler){
     int pid= recibir_operacion(socket_scheduler);
     return pid;
@@ -11,7 +14,7 @@ t_contextoEjecucion* solicitar_contexto(int socket_memory, int pid){
     enviar_paquete(enviar_pid,socket_memory);
     eliminar_paquete(enviar_pid);
     
-    t_contextoEjecucion* contexto = recibir_paquete(socket_memory);
+    t_contextoEjecucion* contexto = recibir_contexto(socket_memory);
     return contexto;
 }
 
@@ -45,7 +48,7 @@ char* fetch(t_contextoEjecucion* contexto, int socket_memory){
 }
 
 void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion){
-    char** partes = string_split(instruccion, " ");
+    /*char** partes = string_split(instruccion, " ");
     char* operacion = partes[0];
 
     t_instruccion_cpu tipo = obtener_tipo_instruccion(operacion);
@@ -57,16 +60,17 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion){
             break;
 
         case SET: 
+            break;*/
 }
 
-void ejecutar_ciclo_instruccion(t_contextoEjecucion* contexto, int socket_memory){
+void ejecutar_ciclo_instruccion(t_contextoEjecucion* contexto, int socket_memory, int socket_scheduler){
    while(1) {
         char* instruccion = fetch(contexto, socket_memory);
         decode_y_execute(contexto, instruccion);
         contexto->PC++;
         
         // Check interrupt AL FINAL de cada ciclo
-        int interrupcion = check_interrupt(socket_scheduler)
+        int interrupcion = check_interrupt(socket_scheduler);
         if(interrupcion > 0) {
             log_warning(logger_cpu, "## Interrupción recibida");
             break;

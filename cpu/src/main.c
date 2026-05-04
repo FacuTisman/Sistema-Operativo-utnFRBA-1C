@@ -7,7 +7,7 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
     
-	char* archivo_config= srtdup(argv[1]);
+	char* archivo_config = strdup(argv[1]);
     int id_cpu = atoi(argv[2]);
 
     t_log* logger_cpu = log_create("cpu.log","CPU_LOGGER",1,LOG_LEVEL_INFO);
@@ -18,7 +18,7 @@ int main(int argc, char* argv[]) {
     char* ip_scheduler =config_get_string_value(config,"IP_SCHEDULER");
     char* puerto_scheduler= config_get_string_value(config,"PUERTO_SCHEDULER");    
     int conexion_scheduler=crear_conexion(ip_scheduler,puerto_scheduler, CPU);
-    send(socket_scheduler, &id_cpu, sizeof(int), 0);
+    send(conexion_scheduler, &id_cpu, sizeof(int), 0);
     log_info(logger_cpu,"Conectado al kernel scheduler");
     
     //conexion 2 kernel
@@ -37,10 +37,12 @@ int main(int argc, char* argv[]) {
     //Cliente
     // enviar_mensaje(MENSAJE,"Hola desde CPU",conexion_scheduler)
     // enviar_mensaje(CPU,"Hola desde cpu", conexion_memory);  
-    // enviar_mensaje(MENSAJE,"Hola desde CPU",conexion_memory_stick);
+    enviar_mensaje(MENSAJE,"Hola desde CPU",conexion_memory_stick);
     
     while(1){
+        log_info(logger_cpu,"espero a scheduler");
         int pid= esperar_procesos_del_scheduler(conexion_scheduler);
+
 
         t_contextoEjecucion* contexto= solicitar_contexto(conexion_memory, pid);
 

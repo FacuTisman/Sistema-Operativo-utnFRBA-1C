@@ -35,8 +35,8 @@ typedef struct
 
 void *atender_cliente(void* socket);
 int asignar_pid();
-void crear_proceso(char*);
-void enviar_contexto(int, char*);
+void crear_proceso(char*, int);
+void enviar_pid_y_path(int, char*);
 
 
 #endif

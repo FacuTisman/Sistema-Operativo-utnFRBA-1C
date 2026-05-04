@@ -6,7 +6,7 @@ t_queue *cola_running = NULL;
 t_queue *cola_blocked = NULL;
 t_queue *cola_blocked_susp = NULL;
 t_queue *cola_ready_susp = NULL;
-t_queue *cola_exit = NULL;
+
 
 sem_t sem_hay_proceso_en_new;
 sem_t sem_cpu_libre;
@@ -24,7 +24,6 @@ void inicializar_planificadores(void){
     cola_blocked      = queue_create();
     cola_blocked_susp = queue_create();
     cola_ready_susp   = queue_create();
-    cola_exit         = queue_create();
 
     lista_cpus = list_create();
 
@@ -50,7 +49,6 @@ char* nombre_estado(t_estado estado) {
         case BLOCKED:      return "BLOCKED";
         case SUSP_BLOCKED: return "SUSP_BLOCKED";
         case SUSP_READY:   return "SUSP_READY";
-        case EXIT:         return "EXIT";
         default:           return "DESCONOCIDO";
     }
 }
@@ -84,8 +82,7 @@ t_queue *obtener_cola_destino(t_estado estado)
         return cola_blocked_susp;
     case SUSP_READY:
         return cola_ready_susp;
-    case EXIT:
-        return cola_exit;
+
     default:
         return NULL;
     }

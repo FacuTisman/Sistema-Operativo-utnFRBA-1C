@@ -81,3 +81,39 @@ void terminar_programa(int conexion, t_log* logger, t_config* config)
 	config_destroy(config);
 }
 
+void enviar_contexto(t_contextoEjecucion* contexto, int socket_a_enviar){
+	t_paquete* contexto_proceso = crear_paquete(CONTEXTO);
+	agregar_a_paquete(contexto_proceso,&contexto->PC,sizeof(uint32_t));
+	agregar_a_paquete(contexto_proceso,&contexto->pid,sizeof(int));
+	agregar_a_paquete(contexto_proceso,&contexto->registros, sizeof(t_registrosCpu));
+	agregar_a_paquete(contexto_proceso,&contexto->tabla_segmentos,sizeof(t_list)); //puede fallar
+
+	enviar_paquete(contexto_proceso,socket_a_enviar);
+
+	eliminar_paquete(contexto_proceso);
+}
+
+t_contextoEjecucion* recibir_contexto(int socket_recibir){
+	t_contextoEjecucion* contexto_recibido=malloc(sizeof(t_contextoEjecucion));
+
+	t_list* elementos= recibir_paquete(socket_recibir);
+
+	u_int32_t* pc= list_get(elementos,0);
+	int* pid = list_get(elementos,1);
+	t_registrosCpu* registros_cpu =  list_get(elementos,2);
+	t_list* segmentos = list_get(elementos,3);
+
+	contexto_recibido->PC=*pc;
+	contexto_recibido->pid= *pid;
+	contexto_recibido->registros=*registros_cpu;
+	contexto_recibido->tabla_segmentos= segmentos;
+
+	free(pc);
+	free(pid);
+	free(registros_cpu);
+	free(segmentos);
+
+	list_destroy(elementos);
+
+	return contexto_recibido;
+}

@@ -46,8 +46,7 @@ typedef enum{
 	RUNNING,
 	BLOCKED,
 	SUSP_BLOCKED,
-	SUSP_READY,
-	EXIT
+	SUSP_READY
 }t_estado;
 
 
@@ -60,5 +59,7 @@ t_config* iniciar_config(void);
 void leer_consola(t_log*);
 void paquete(int);
 void terminar_programa(int, t_log*, t_config*);
+void enviar_contexto(t_contextoEjecucion*,int);
+t_contextoEjecucion* recibir_contexto(int);
 //void iterator(char*);
 #endif

@@ -26,7 +26,7 @@ int main(int argc, char* argv[]) {
 
 	inicializar_planificadores(); //crea las colas e incia los semaforos
 	
-	crear_proceso(argv[2]); //funciona, no se por que
+	crear_proceso(argv[2],0); //PROCESO INICIAL
 
 	//enviar_mensaje(MENSAJE,"hola soy el kernel scheduler",conexion_memory);
 

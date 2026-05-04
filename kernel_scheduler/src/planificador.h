@@ -13,7 +13,7 @@ extern t_queue* cola_ready;
 extern t_queue* cola_blocked;
 extern t_queue* cola_blocked_susp;
 extern t_queue* cola_ready_susp;
-extern t_queue* cola_exit;
+
 
 extern pthread_mutex_t mutex_new;
 extern pthread_mutex_t mutex_ready;

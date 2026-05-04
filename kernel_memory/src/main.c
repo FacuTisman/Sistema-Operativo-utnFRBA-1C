@@ -11,7 +11,7 @@ int main(int argc, char* argv[]) {
 	
 	incializar_logs();
 	incializar_config();
-    lista_procesos=list_create();
+    lista_procesos=list_create(); //???
 
 	//Iniciar Conexion de servidor
 	server_kernel_memory = iniciar_servidor(memory_logger,PUERTO_ESCUCHA,"Kernel conectado");

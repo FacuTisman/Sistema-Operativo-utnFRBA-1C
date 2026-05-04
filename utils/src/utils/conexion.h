@@ -15,6 +15,7 @@ typedef enum
 {
 	MENSAJE,
 	PAQUETE,
+	CONTEXTO,
 	//modulos
 	KERNEL_SCHEDULER,
 	KERNEL_MEMORY,
