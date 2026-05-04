@@ -1,3 +1,5 @@
+#ifndef KERNEL_SCHEDULER_H_
+#define KERNEL_SCHEDULER_H_
 #include <utils/hello.h>
 #include <utils/conexion.h>
 #include <pthread.h>
@@ -10,7 +12,31 @@ extern int server_kernel_scheduler;
 extern int contador;
 extern pthread_mutex_t lock_contador;
 
+extern int conexion_memory;
+extern char* ip_memory;
+extern char* puerto_escucha;
+extern char* archivo_config;
+extern char* puerto_kernel_memory;
+
+typedef struct{
+	int pid;
+	t_estado estado;
+	int prioridad;
+	int socket_cpu;
+	char* path_instrucciones; //achivo de pseudocodigo
+}t_pcb;
+
+typedef struct 
+{
+    int socket_cpu;
+    int pid_ejecutandoce; // -1 no se ejecuta nada
+    int estado_ocupacion; // 1 ocupada, 0 desocupada
+}t_cpu;
+
 void *atender_cliente(void* socket);
 int asignar_pid();
 void crear_proceso(char*);
 void enviar_contexto(int, char*);
+
+
+#endif

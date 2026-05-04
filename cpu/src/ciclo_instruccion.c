@@ -15,14 +15,16 @@ t_contextoEjecucion* solicitar_contexto(int socket_memory, int pid){
     return contexto;
 }
 
-bool check_interrupt(int pid, int socket_scheduler){
-    int hay_interrupcion= recibir_interrupcion(socket_scheduler);
-    if(hay_interrupcion >0)
-    {
-        
-    }    
-    
+int check_interrupt(int socket_sc) {
+    int interrupcion;
+
+    if(recv(socket_sc ,&interrupcion, sizeof(int), MSG_DONTWAIT) > 0) {
+
+        return interrupcion; // llegó una interrupción real
+    }
+    return 0; // no había nada, no hay interrupción
 }
+
 
 char* fetch(t_contextoEjecucion* contexto, int socket_memory){
     t_paquete* paquete_instruccion=crear_paquete(OBTENER_INSTRUCCION);
@@ -36,6 +38,9 @@ char* fetch(t_contextoEjecucion* contexto, int socket_memory){
     t_list* valores= recibir_paquete(socket_memory);
     char* instruccion_recibida = strdup((char*) list_get(valores, 0));
     list_destroy_and_destroy_elements(valores, free);
+
+    log_info(logger_cpu,"## PID: %d - FETCH - Program Counter: %d",contexto->pid, contexto->PC);
+
     return instruccion_recibida;
 }
 
@@ -55,12 +60,22 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion){
 }
 
 void ejecutar_ciclo_instruccion(t_contextoEjecucion* contexto, int socket_memory){
-    while(!check_interrupt(contexto->pid)){
-        char* instruccion= fetch(contexto, socket_memory);
-        decode_y_execute(contexto,instruccion);
+   while(1) {
+        char* instruccion = fetch(contexto, socket_memory);
+        decode_y_execute(contexto, instruccion);
         contexto->PC++;
+        
+        // Check interrupt AL FINAL de cada ciclo
+        int interrupcion = check_interrupt(socket_scheduler)
+        if(interrupcion > 0) {
+            log_warning(logger_cpu, "## Interrupción recibida");
+            break;
+            }
     }
+
     actualizarContexto(contexto, socket_memory);
+    // devolver PID al scheduler con motivo
+    send(socket_scheduler, &contexto->pid, sizeof(int), 0);
 }
 
 void actualizarContexto(t_contextoEjecucion* contexto, int socket_memory){

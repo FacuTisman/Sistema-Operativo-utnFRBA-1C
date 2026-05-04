@@ -26,8 +26,11 @@ typedef struct{
 extern int server_kernel_memory;
 
 
-void inicalizar_logs();
+void incializar_logs();
 void incializar_config();
 void *atender_cliente(void* socket);
+t_contextoEjecucion* crear_contexto_vacio();
+void* atender_cpu(void*);
+void* atender_scheduler(void*);
 
 #endif

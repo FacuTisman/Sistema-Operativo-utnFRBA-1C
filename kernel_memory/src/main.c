@@ -9,11 +9,9 @@ int main(int argc, char* argv[]) {
 	
 	archivo_config = strdup(argv[1]);
 	
-	inicalizar_logs();
+	incializar_logs();
 	incializar_config();
-
-	
-    
+     
 	//Iniciar Conexion de servidor
 	server_kernel_memory = iniciar_servidor(memory_logger,PUERTO_ESCUCHA,"Kernel conectado");
 	log_info(memory_logger, "Servidor listo para recibir a los clientes");
@@ -21,14 +19,14 @@ int main(int argc, char* argv[]) {
 
 	//recv(server_kernel_memory,quien,  sizeof(t_modulo), 0);
 
-	int socket_cliente = esperar_cliente(server_kernel_memory,memory_logger,"Se conecto un cliente");
-	
 	pthread_t hilo_clientes;
-	pthread_create(&hilo_clientes,NULL,atender_cliente,socket_cliente);
-	pthread_detach(hilo_clientes);
+	pthread_create(&hilo_clientes,NULL,atender_cliente,NULL);
+	pthread_join(hilo_clientes, NULL);
+	//pthread_detach(hilo_clientes);
 
 	//return EXIT_SUCCESS;    
-	
+	printf("Esto aca ");
+
 }
 
 void *atender_cliente(void* socket){
@@ -40,7 +38,7 @@ void *atender_cliente(void* socket){
 		int* socket_cliente = malloc(sizeof(int));
 		*socket_cliente = esperar_cliente(server_kernel_memory,memory_logger,"Se conecto un cliente");
 
-		cod_op_handshake = recibir_operacion(socket_cliente);
+		cod_op_handshake = recibir_operacion(*socket_cliente);
 		//printf("%d",cod_op_handshake);
 
 		switch (cod_op_handshake) {
@@ -69,32 +67,30 @@ void *atender_cliente(void* socket){
 			break;
 		case -1:
 			log_error(memory_logger, "No existe Handshake");
-			return EXIT_FAILURE;
+			return NULL;
 		default:
 			log_warning(memory_logger,"Handshake Desconocido");
-			liberar_conexion(socket_cliente);
+			liberar_conexion(*socket_cliente);
 			break;
 		}
 	}
 
-	return EXIT_SUCCESS;
-
 }
 
 void* atender_cpu(void* socket){
-	int socket_cliente = *(int *) socket;
+	int socket_cliente = *(int *)socket;
 
 	free(socket);
 
-	int cod_op;
-
 	while(1){
+		int cod_op = recibir_operacion(socket_cliente);
+
 		switch (cod_op) {
 		case OBTENER_INSTRUCCION:
 			break;
 		case OBTENER_CONTEXTO:
 			break;
-		case GUARDAR_CONTEXTO:
+		case ACTUALIZAR_CONTEXTO:
 			break;
 
 		default:
@@ -113,25 +109,31 @@ void* atender_scheduler(void* socket){
 
 	free(socket);
 
-	int cod_op;
-
 	while(1){
+		
+		int cod_op = recibir_operacion(socket_scheduler);
+		printf("%d",cod_op);
+
 		switch (cod_op) {
 			case CREAR_PROCESO:
+				log_info(memory_logger,"llegue aca");
 			    t_list* datos = recibir_paquete(socket_scheduler);
 			    int* pid =list_get(datos,0);
 
 			    char* path_relativo = list_get(datos,1);
+				printf("%s",path_relativo);
+			
 			    char* path_completo =malloc(strlen(SCRIPTS_BASEPATH)+strlen(path_relativo) + 2);
 			    sprintf(path_completo, "%s/%s",SCRIPTS_BASEPATH,path_relativo);
-			    t_proceso* nuevo = malloc(sizeof(t_proceso));
 
+				t_proceso* nuevo = malloc(sizeof(t_proceso));
 			    nuevo->pid = *pid;
 			    nuevo->path_instrucciones = path_completo;
 			    nuevo->contexto = crear_contexto_vacio();
 			    pthread_mutex_lock(&mutex_procesos);
 			    list_add(lista_procesos,nuevo);
-			    pthread_mutext_unlock(&mutex_procesos);
+			    pthread_mutex_unlock(&mutex_procesos);
+
 			    log_info(memory_logger,"## PID: %d - Proceso creado", *pid);
 
 			    list_destroy_and_destroy_elements(datos,free);

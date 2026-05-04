@@ -1,12 +1,12 @@
 #include "planificador.h"
 
-t_queue *cola_new = NULL
-t_queue *cola_ready = NULL
-t_queue *cola_running = NULL
-t_queue *cola_blocked = NULL
-t_queue *cola_blocked_susp = NULL
-t_queue *cola_ready_susp = NULL
-t_queue *cola_exit = NULL
+t_queue *cola_new = NULL;
+t_queue *cola_ready = NULL;
+t_queue *cola_running = NULL;
+t_queue *cola_blocked = NULL;
+t_queue *cola_blocked_susp = NULL;
+t_queue *cola_ready_susp = NULL;
+t_queue *cola_exit = NULL;
 
 sem_t sem_hay_proceso_en_new;
 sem_t sem_cpu_libre;
@@ -18,7 +18,7 @@ pthread_mutex_t mutex_ready = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_block = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_cpus = PTHREAD_MUTEX_INITIALIZER;
 
-void inicializar_planificador(void){
+void inicializar_planificadores(void){
     cola_new          = queue_create();
     cola_ready        = queue_create();
     cola_blocked      = queue_create();
@@ -30,6 +30,16 @@ void inicializar_planificador(void){
 
     sem_init(&sem_hay_proceso_en_new, 0, 0);
     sem_init(&sem_cpu_libre,          0, 0);
+
+    iniciar_planificador_LP();
+    //iniciar_planificador_MP();
+    //iniciar_panificador_CP();
+}
+
+void iniciar_planificador_LP(){
+    pthread_t hilo_largo_plazo;
+	pthread_create(&hilo_largo_plazo, NULL,(void *) planificador_largo_plazo, NULL);
+	pthread_detach(hilo_largo_plazo);  
 }
 
 char* nombre_estado(t_estado estado) {
@@ -107,7 +117,7 @@ void* planificador_largo_plazo(void* arg) {
     return NULL;
 }
 
-
+/*
 t_pcb *seleccionar_algoritmo(t_algoritmo algoritmo) //el path trae el algoritmo?
 {
     switch (algoritmo) // algoritmo debe ser un enum?
@@ -121,6 +131,9 @@ t_pcb *seleccionar_algoritmo(t_algoritmo algoritmo) //el path trae el algoritmo?
     }
 }
 
+t_queue* seleccionar_proceso_cmn(){
+    queue_pop(cola_ready);
+}
 
 
 void planificador_corto_plazo()
@@ -128,9 +141,9 @@ void planificador_corto_plazo()
     while (1)
     { // hay que cambiar este while para que se ejecute cuando solo tenga algo para hacer
         // Compruebo si hay procesos en ready, si no hay salgo
-        if list_is_empty (cola_ready) 
+        if (list_is_empty (cola_ready)){
             continue;
-
+        }
         t_cpu *cpu = obtener_cpu_libre(); // esta cpu la debo buscar solo si paso de ready a running.
         if (cpu==NULL) 
             continue;
@@ -150,3 +163,4 @@ void planificador_corto_plazo()
 t_cpu* obtener_cpu_libre(){
     return list_find(lista_cpus, estado_ocupacion==0);
 }
+*/

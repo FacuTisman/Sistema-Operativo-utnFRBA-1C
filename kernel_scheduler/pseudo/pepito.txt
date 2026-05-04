@@ -1,0 +1,4 @@
+SET AX 5
+MEM_ALLOC 0 64
+INIT_PROC proceso1 3
+EXIT
