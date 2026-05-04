@@ -26,14 +26,16 @@ void crear_proceso(char* path){
     log_info(scheduler_logger,
             "## (%d) Se crea el proceso - Estado: NEW", proceso->pid);
     
+    pthread_mutex_lock(&mutex_new);
+    queue_push(cola_new, proceso);
+    pthread_mutex_unlock(&mutex_new);
 //supongo que crea paquete para darle a kernel_memory(pag 15 "Creacion de proceso")
     enviar_contexto(proceso->pid, proceso->path_instrucciones); 
     
-    pthread_mutex_lock(&mutex_new);
-        queue_push(cola_new, proceso);
-    pthread_mutex_unlock(&mutex_new);
+   
+
     
-    log_info(scheduler_logger,"llegue aca");
+    
 }
 
 

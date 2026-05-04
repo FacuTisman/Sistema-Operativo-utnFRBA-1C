@@ -11,7 +11,8 @@ int main(int argc, char* argv[]) {
 	
 	incializar_logs();
 	incializar_config();
-     
+    lista_procesos=list_create();
+
 	//Iniciar Conexion de servidor
 	server_kernel_memory = iniciar_servidor(memory_logger,PUERTO_ESCUCHA,"Kernel conectado");
 	log_info(memory_logger, "Servidor listo para recibir a los clientes");
@@ -116,7 +117,7 @@ void* atender_scheduler(void* socket){
 
 		switch (cod_op) {
 			case CREAR_PROCESO:
-				log_info(memory_logger,"llegue aca");
+				
 			    t_list* datos = recibir_paquete(socket_scheduler);
 			    int* pid =list_get(datos,0);
 
@@ -130,6 +131,7 @@ void* atender_scheduler(void* socket){
 			    nuevo->pid = *pid;
 			    nuevo->path_instrucciones = path_completo;
 			    nuevo->contexto = crear_contexto_vacio();
+				log_info(memory_logger,"llegue aca");
 			    pthread_mutex_lock(&mutex_procesos);
 			    list_add(lista_procesos,nuevo);
 			    pthread_mutex_unlock(&mutex_procesos);

@@ -23,6 +23,8 @@ int main(int argc, char* argv[]) {
     conexion_memory = crear_conexion(ip_memory,puerto_kernel_memory,KERNEL_SCHEDULER);
 
 	log_info(scheduler_logger,"## Conectado a Kernel Memory");
+
+	inicializar_planificadores(); //crea las colas e incia los semaforos
 	
 	crear_proceso(argv[2]); //funciona, no se por que
 
@@ -37,7 +39,7 @@ int main(int argc, char* argv[]) {
 
     // Servidor
 
-	inicializar_planificadores(); //crea las colas e incia los semaforos
+
 
 	while (1) {
 		int socket_cliente = esperar_cliente(server_kernel_scheduler,scheduler_logger,"Se conecto un cliente");
