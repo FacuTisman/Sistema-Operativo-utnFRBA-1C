@@ -230,3 +230,19 @@ t_list* recibir_paquete(int socket_cliente)
 	return valores;
 }
 
+int recibir_id(int socket){
+	int id;
+	if(recv(socket,&id,sizeof(int),MSG_WAITALL)>0){
+        return id;
+    }
+
+	else{
+        close(socket);
+        perror("Hubo un error en mandar el id_CPU");
+        return -1;
+    }
+}
+
+void mandar_id(int socket, int id){
+    
+}
