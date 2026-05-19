@@ -25,19 +25,22 @@ int main(int argc, char* argv[]) {
     char* ip_kernel_memory = config_get_string_value(config,"IP_MEMORY");
     char* puerto_kernel_memory = config_get_string_value(config,"PUERTO_MEMORY");   
     int conexion_memory=crear_conexion(ip_kernel_memory,puerto_kernel_memory, CPU);
+    //send(conexion_memory, &id_cpu, sizeof(int), 0);
     log_info(logger_cpu,"Conectado al kernel memory");
 
     //conexion 3 memory stick
+    /*
     char* ip_memory_stick = config_get_string_value(config, "IP_MEMORY_STICK");
     char* puerto_memory_stick = config_get_string_value(config,"PUERTO_MEMORY_STICK");
     int conexion_memory_stick = crear_conexion(ip_memory_stick,puerto_memory_stick, CPU);
-    
+    //send(conexion_memory_stick, &id_cpu, sizeof(int), 0);
     log_info(logger_cpu,"Conectado al memory stick");
-    
+    */
+
     //Cliente
     // enviar_mensaje(MENSAJE,"Hola desde CPU",conexion_scheduler)
     // enviar_mensaje(CPU,"Hola desde cpu", conexion_memory);  
-    enviar_mensaje(MENSAJE,"Hola desde CPU",conexion_memory_stick);
+    // enviar_mensaje(MENSAJE,"Hola desde CPU",conexion_memory_stick);
     
     while(1){
         log_info(logger_cpu,"espero a scheduler");

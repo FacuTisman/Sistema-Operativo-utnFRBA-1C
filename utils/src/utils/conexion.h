@@ -79,5 +79,5 @@ t_list* recibir_paquete(int);
 void recibir_mensaje(int,t_log *);
 int recibir_operacion(int);
 
-void enviar_id(int)
+int recibir_id(int);
 #endif /* CONEXION_H_ */

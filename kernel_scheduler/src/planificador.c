@@ -114,7 +114,6 @@ void* planificador_largo_plazo(void* arg) {
     return NULL;
 }
 
-/*
 t_pcb *seleccionar_algoritmo(t_algoritmo algoritmo) //el path trae el algoritmo?
 {
     switch (algoritmo) // algoritmo debe ser un enum?
@@ -160,4 +159,3 @@ void planificador_corto_plazo()
 t_cpu* obtener_cpu_libre(){
     return list_find(lista_cpus, estado_ocupacion==0);
 }
-*/

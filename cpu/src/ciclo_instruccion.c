@@ -32,7 +32,7 @@ int check_interrupt(int socket_sc) {
 char* fetch(t_contextoEjecucion* contexto, int socket_memory){
     t_paquete* paquete_instruccion=crear_paquete(OBTENER_INSTRUCCION);
     
-    agregar_a_paquete(paquete_instruccion, &contexto->PC,sizeof(int));
+    agregar_a_paquete(paquete_instruccion, &contexto->PC,sizeof(int)); 
     agregar_a_paquete(paquete_instruccion, &contexto->pid,sizeof(int));
 
     enviar_paquete(paquete_instruccion, socket_memory);
@@ -48,7 +48,7 @@ char* fetch(t_contextoEjecucion* contexto, int socket_memory){
 }
 
 void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion){
-    /*char** partes = string_split(instruccion, " ");
+    char** partes = string_split(instruccion, " ");
     char* operacion = partes[0];
 
     t_instruccion_cpu tipo = obtener_tipo_instruccion(operacion);
@@ -60,11 +60,11 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion){
             break;
 
         case SET: 
-            break;*/
+            break;
 }
 
 void ejecutar_ciclo_instruccion(t_contextoEjecucion* contexto, int socket_memory, int socket_scheduler){
-   while(1) {
+    while(1) {
         char* instruccion = fetch(contexto, socket_memory);
         decode_y_execute(contexto, instruccion);
         contexto->PC++;

@@ -243,6 +243,3 @@ int recibir_id(int socket){
     }
 }
 
-void mandar_id(int socket, int id){
-    
-}

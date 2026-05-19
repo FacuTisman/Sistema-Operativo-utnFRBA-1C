@@ -68,9 +68,9 @@ void *atender_cliente(void* socket){
 		switch (cod_op_handshake) {
 
 		case CPU:
-			int id = recibir_id(socket_cliente,int);
-			log_info(scheduler_logger,"## CPU %d Conectada", id);
-			
+			int id_cpu = recibir_id(socket_cliente);
+			log_info(scheduler_logger,"## CPU %d Conectada", id_cpu);
+			list_add(lista_cpus,id_cpu);
 			break;
 		case IO:
 			log_info(scheduler_logger,"## IO conectada");

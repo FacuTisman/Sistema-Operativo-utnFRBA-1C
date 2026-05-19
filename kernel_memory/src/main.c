@@ -45,21 +45,25 @@ void *atender_cliente(void* socket){
 		switch (cod_op_handshake) {
 
 		case CPU:
-			log_info(memory_logger,"## CPU <ID CPU> Conectada");
-			
+			int id_cpu = recibir_id(socket_cliente);
+			log_info(memory_logger,"## CPU %d Conectada", id_cpu);
+		
 			pthread_t hilo_cpu;
 			pthread_create(&hilo_cpu,NULL,atender_cpu,socket_cliente);
 			pthread_detach(hilo_cpu);
 
 			break;
 		case MEMORY_STICK:
+			int tamanio;
+            recv(socket_cliente, &tamanio, sizeof(int), 0);
 			log_info(memory_logger,"## Memory Stick de <TAMANIO> bytes Conectada");
 			break;
 		case SWAP:
 			log_info(memory_logger,"Se conecto una SWAP");
 			break;
 		case KERNEL_SCHEDULER:
-			log_info(memory_logger,"## Se conecto Kernel Scheduler - FD del socket:<FD_DEL_SOCKET>");
+
+			log_info(memory_logger,"## Se conecto Kernel Scheduler - FD del socket:%d", *socket_cliente );
 			
 			pthread_t hilo_scheduler;
 			pthread_create(&hilo_scheduler,NULL,atender_scheduler,socket_cliente);
