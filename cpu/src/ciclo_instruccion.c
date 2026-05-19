@@ -73,7 +73,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion){
             char* reg = partes[1];
             uint32_t valor = atoi(partes[2]);
 
-            asignar_registro(ctx_reg,valor);
+            asignar_registro(contexto,valor);
             
             break;
         
@@ -143,7 +143,8 @@ void ejecutar_ciclo_instruccion(t_contextoEjecucion* contexto, int socket_memory
 
     actualizarContexto(contexto, socket_memory);
     // devolver PID al scheduler con motivo
-    send(socket_scheduler, &contexto->pid, sizeof(int), 0);
+    
+    enviar_a_scheduler(contexto->pid);//interrupcion VEN PARA ACA
 }
 
 
