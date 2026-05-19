@@ -29,14 +29,20 @@ typedef struct{
 typedef struct 
 {
     int socket_cpu;
-    int pid_ejecutandoce; // -1 no se ejecuta nada
+    int pid_ejecutandose; // -1 no se ejecuta nada SOY FRANCO TILVE 
     int estado_ocupacion; // 1 ocupada, 0 desocupada
 }t_cpu;
+
+typedef struct {
+    int socket_io;
+    char* tipo;  // "SLEEP", "STDIN", "STDOUT"
+} t_io;
 
 void *atender_cliente(void* socket);
 int asignar_pid();
 void crear_proceso(char*, int);
 void enviar_pid_y_path(int, char*);
+
 
 
 #endif

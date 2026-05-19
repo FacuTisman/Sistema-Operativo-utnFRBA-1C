@@ -29,6 +29,8 @@ void crear_proceso(char* path, int prioridad){
     pthread_mutex_lock(&mutex_new);
     queue_push(cola_new, proceso);
     pthread_mutex_unlock(&mutex_new);
+
+    sem_post(&sem_hay_proceso_en_new);
 //supongo que crea paquete para darle a kernel_memory(pag 15 "Creacion de proceso")
     enviar_pid_y_path(proceso->pid, proceso->path_instrucciones); 
     

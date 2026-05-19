@@ -70,11 +70,32 @@ void *atender_cliente(void* socket){
 		case CPU:
 			int id_cpu = recibir_id(socket_cliente);
 			log_info(scheduler_logger,"## CPU %d Conectada", id_cpu);
-			list_add(lista_cpus,id_cpu);
+			t_cpu* cpu_a_agregar = malloc(sizeof(t_cpu));
+			cpu_a_agregar->socket_cpu = socket_cliente;
+			cpu_a_agregar->estado_ocupacion=0;
+			cpu_a_agregar->pid_ejecutandose=-1;
+			pthread_mutex_lock(&mutex_cpus);
+			list_add(lista_cpus,cpu_a_agregar);
+			pthread_mutex_unlock(&mutex_cpus);
+			sem_post(&sem_cpu_libre);
+
+			atender_cpu(cpu_a_agregar);
+    
 			break;
+
 		case IO:
-			log_info(scheduler_logger,"## IO conectada");
-			break;
+    		char* tipo_io = recibir_string(socket_cliente); 
+    		log_info(scheduler_logger, "## IO conectada - Tipo: %s", tipo_io);
+
+    		t_io* io_nueva = malloc(sizeof(t_io));
+    		io_nueva->socket_io = socket_cliente;
+    		io_nueva->tipo = tipo_io;
+
+    		pthread_mutex_lock(&mutex_ios);
+        		list_add(lista_ios, io_nueva);
+    		pthread_mutex_unlock(&mutex_ios);
+    		break;
+			
 		case -1:
 			log_error(scheduler_logger, "No existe Handshake");
 			return NULL ;

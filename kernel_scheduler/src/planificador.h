@@ -25,11 +25,21 @@ extern sem_t sem_cpu_libre;
 
 extern t_list* lista_cpus;
 
-typedef enum {
-    RR,
-    FIFO,
-    CMN
-}t_algoritmo;
+
+extern sem_t sem_hay_proceso_en_ready;
+extern int algoritmo_actual;        
+extern int quantum_ms;     
+
+extern t_list* lista_ios;
+extern pthread_mutex_t mutex_ios;
+
+void manejar_io(t_pcb* proceso, char* tipo_io, int param);
+void* hilo_atender_io(void* arg);
+
+void iniciar_planificador_CP(void);
+void* planificador_corto_plazo(void* arg);
+t_pcb* seleccionar_algoritmo(char* algoritmo);
+t_cpu* obtener_cpu_libre(void);
 void cambiar_estado(t_pcb*, t_estado);
 t_queue* obtener_cola_destino(t_estado);
 char* nombre_estado(t_estado);
@@ -41,6 +51,28 @@ t_queue* seleccionar_proceso_cmn();
 void iniciar_planificador_LP();
 // void iniciar_planificador_MP();
 // void iniciar_panificador_CP();
+
+// Estructura para pasarle datos al hilo de IO
+typedef struct {
+    t_pcb* proceso;
+    t_io*  io;
+    int    param;   // milisegundos para SLEEP, tamaño para STDIN/STDOUT
+} t_args_io;
+
+typedef struct {
+    char*    nombre;          // "mutex_archivo", "mutex_1", etc.
+    int      tomado;          // 0 = libre, 1 = tomado
+    t_pcb*   proceso_dueño;   // quién lo tiene tomado ahora
+    t_queue* cola_espera;     // procesos bloqueados esperando este mutex
+} t_mutex_simulado;
+
+extern t_list*          lista_mutex;
+extern pthread_mutex_t  mutex_lista_mutex; // para proteger la lista
+
+void syscall_mutex_create(char* nombre);
+void syscall_mutex_lock(t_pcb* proceso, char* nombre);
+void syscall_mutex_unlock(t_pcb* proceso, char* nombre);
+
 
 
 #endif
