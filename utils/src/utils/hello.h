@@ -14,6 +14,9 @@
 * @param quien Módulo desde donde se llama a la función
 * @return No devuelve nada
 */
+
+//CPU
+
 typedef struct {
     uint8_t AX;
     uint8_t BX;
@@ -28,17 +31,19 @@ typedef struct {
 }t_registrosCpu;
 
 typedef struct {
-    int id_segmento;
-    uint32_t base;
-    uint32_t limite;
-} t_segmento;
-
-typedef struct {
     int pid;
     uint32_t PC;
     t_registrosCpu registros;
     t_list* tabla_segmentos; // lista de t_segmento*(pagina 14- contexto de ejecucion)
 } t_contextoEjecucion;
+
+typedef struct {
+    int id_segmento;
+    uint32_t base;
+    uint32_t limite;
+} t_segmento;
+
+
 
 typedef enum{
 	NEW,

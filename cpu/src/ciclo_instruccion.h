@@ -31,6 +31,8 @@ typedef enum {
     DESCONOCIDA
 } t_instruccion_cpu;
 
+
+
 extern t_log* logger_cpu;
 
 void actualizarContexto(t_contextoEjecucion* contexto, int socket);

@@ -7,6 +7,7 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
     
+    
 	char* archivo_config = strdup(argv[1]);
     int id_cpu = atoi(argv[2]);
 

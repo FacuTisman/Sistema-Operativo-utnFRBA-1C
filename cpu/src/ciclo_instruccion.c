@@ -13,9 +13,15 @@ t_contextoEjecucion* solicitar_contexto(int socket_memory, int pid){
     agregar_a_paquete(enviar_pid, &pid,sizeof(int));
     enviar_paquete(enviar_pid,socket_memory);
     eliminar_paquete(enviar_pid);
-    
-    t_contextoEjecucion* contexto = recibir_contexto(socket_memory);
-    return contexto;
+
+    return recibir_contexto(socket_memory);
+}
+
+void actualizarContexto(t_contextoEjecucion* contexto, int socket_memory){
+    t_paquete* contexto_actualizado= crear_paquete(ACTUALIZAR_CONTEXTO);
+    agregar_a_paquete(contexto_actualizado, contexto,sizeof(t_contextoEjecucion));
+    enviar_paquete(contexto_actualizado, socket_memory);
+    eliminar_paquete(contexto_actualizado);
 }
 
 int check_interrupt(int socket_sc) {
@@ -53,6 +59,9 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion){
 
     t_instruccion_cpu tipo = obtener_tipo_instruccion(operacion);
 
+    log_info(logger_cpu, "## PID: %d - Ejecutando %s"contexto->pid,instruccion);
+
+
     switch(tipo){
 
         case NOOP:
@@ -60,6 +69,60 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion){
             break;
 
         case SET: 
+
+            char* reg = partes[1];
+            uint32_t valor = atoi(partes[2]);
+
+            asignar_registro(ctx_reg,valor);
+            
+            break;
+        
+        case SUM: 
+
+            break;
+
+        case SUB:
+            break;
+
+        case JNZ:
+            break;
+
+        case COPY_MEM:
+            break;
+
+        case MOV_IN:
+            break;
+
+        case MOV_OUT:
+            break;
+        
+
+        //
+        case MUTEX_CREATE:
+            break;
+
+        case MUTEX_LOCK:
+            break;
+
+        case MUTE_UNLOCK:
+            break;
+
+        case MEM_ALLOC:
+            break;
+
+        case MEM_ALLOC:
+            break;
+
+        case SLEEP:
+            break;
+
+        case STDOUT:
+            break;
+        case STDIN:
+            break;
+        case INIT_PROC:
+            break;
+        case EXIT:
             break;
 }
 
@@ -73,6 +136,7 @@ void ejecutar_ciclo_instruccion(t_contextoEjecucion* contexto, int socket_memory
         int interrupcion = check_interrupt(socket_scheduler);
         if(interrupcion > 0) {
             log_warning(logger_cpu, "## Interrupción recibida");
+            
             break;
             }
     }
@@ -81,17 +145,6 @@ void ejecutar_ciclo_instruccion(t_contextoEjecucion* contexto, int socket_memory
     // devolver PID al scheduler con motivo
     send(socket_scheduler, &contexto->pid, sizeof(int), 0);
 }
-
-void actualizarContexto(t_contextoEjecucion* contexto, int socket_memory){
-    t_paquete* contexto_actualizado= crear_paquete(ACTUALIZAR_CONTEXTO);
-    agregar_a_paquete(contexto_actualizado, contexto,sizeof(t_contextoEjecucion));
-    enviar_paquete(contexto_actualizado, socket_memory);
-    eliminar_paquete(contexto_actualizado);
-}
-
-
-
-
 
 
 t_instruccion_cpu obtener_tipo_instruccion(char* operacion) {
@@ -121,4 +174,28 @@ t_instruccion_cpu obtener_tipo_instruccion(char* operacion) {
     if (strcmp(operacion, "EXIT") == 0) return EXIT;
 
     return DESCONOCIDA;
+}
+
+uint32_t obtener_registro(t_contextoEjecucion* contexto, const char* registro){
+
+    if(strcmp(registro, "AX") == 0) return contexto->registros.AX;
+    if(strcmp(registro, "BX") == 0 ) return contexto->registro.BX;
+    if(strcmp(registro, "CX") == 0 ) return contexto->registro.CX; 
+    if(strcmp(registro, "BX") == 0 ) return contexto->registro.DX;
+    if(strcmp(registro, "BX") == 0 ) return contexto->registro.EAX;
+    if(strcmp(registro, "BX") == 0 ) return contexto->registro.EBX;
+    if(strcmp(registro, "BX") == 0 ) return contexto->registro.ECX;
+    if(strcmp(registro, "BX") == 0 ) return contexto->registro.EDX;
+    if(strcmp(registro, "BX") == 0 ) return contexto->registro.SI;
+    if(strcmp(registro, "BX") == 0 ) return contexto->registro.DI;
+    if(strcmp(registro, "BX") == 0 ) return contexto->PC;
+    return 0;
+
+}
+
+void asignar_registro(t_contextoEjecucion* contexto, const char* registro, uint32 valor){
+
+    if(strcmp(registro. "AX") == 0 ) { contexto->registro.AX = (uint8_t)valor; }
+    //...
+
 }
