@@ -54,7 +54,7 @@ char* fetch(t_contextoEjecucion* contexto, int socket_memory){
 }
 
 void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion){
-    char** partes = string_split(instruccion, " ");
+  /*  char** partes = string_split(instruccion, " ");
     char* operacion = partes[0];
 
     t_instruccion_cpu tipo = obtener_tipo_instruccion(operacion);
@@ -123,7 +123,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion){
         case INIT_PROC:
             break;
         case EXIT:
-            break;
+            break;*/
 }
 
 void ejecutar_ciclo_instruccion(t_contextoEjecucion* contexto, int socket_memory, int socket_scheduler){
@@ -144,10 +144,10 @@ void ejecutar_ciclo_instruccion(t_contextoEjecucion* contexto, int socket_memory
     actualizarContexto(contexto, socket_memory);
     // devolver PID al scheduler con motivo
     
-    enviar_a_scheduler(contexto->pid);//interrupcion VEN PARA ACA
+    //enviar_a_scheduler(contexto->pid);//interrupcion VEN PARA ACA
 }
 
-
+/*
 t_instruccion_cpu obtener_tipo_instruccion(char* operacion) {
     if (strcmp(operacion, "NOOP") == 0) return NOOP;
 
@@ -179,7 +179,7 @@ t_instruccion_cpu obtener_tipo_instruccion(char* operacion) {
 
 uint32_t obtener_registro(t_contextoEjecucion* contexto, const char* registro){
 
-    if(strcmp(registro, "AX") == 0) return contexto->registros.AX;
+    if(strcmp(registro, "AX") == 0) return contexto->registro.AX;
     if(strcmp(registro, "BX") == 0 ) return contexto->registro.BX;
     if(strcmp(registro, "CX") == 0 ) return contexto->registro.CX; 
     if(strcmp(registro, "BX") == 0 ) return contexto->registro.DX;
@@ -194,9 +194,10 @@ uint32_t obtener_registro(t_contextoEjecucion* contexto, const char* registro){
 
 }
 
-void asignar_registro(t_contextoEjecucion* contexto, const char* registro, uint32 valor){
+void asignar_registro(t_contextoEjecucion* contexto, const char* registro, uint32_t valor){
 
     if(strcmp(registro. "AX") == 0 ) { contexto->registro.AX = (uint8_t)valor; }
     //...
 
 }
+*/
