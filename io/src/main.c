@@ -1,13 +1,15 @@
 #include <utils/hello.h>
 #include <utils/conexion.h>
 
-int main(int argc, char* argv[]) {
-    
     t_log* logger;
     t_config* config;
-    int conexion;
+    int conexion_scheduler;
+    char* ip_scheduler;
+    char *puerto_scheduler;
 
-	
+int main(int argc, char* argv[]) {
+
+    
 	if(argc < 3){
 		printf("Uso: %s [archivo config\n] [TIPO]",argv[0]);
 		exit(EXIT_FAILURE);
@@ -24,30 +26,36 @@ int main(int argc, char* argv[]) {
     config = config_create(argv[1]);
 
     //Cliente
-    char* ip_scheduler = config_get_string_value(config,"IP_SCHEDULER");
-    char *puerto_scheduler= config_get_string_value(config,"PUERTO_SCHEDULER");
-    conexion = crear_conexion(ip_scheduler,puerto_scheduler,IO);
+
+    ip_scheduler = config_get_string_value(config,"IP_SCHEDULER");
+    puerto_scheduler= config_get_string_value(config,"PUERTO_SCHEDULER");
+    conexion_scheduler = crear_conexion(ip_scheduler,puerto_scheduler,IO);
     
     log_info(logger,"Conectado al kernel scheduler");
 
-    enviar_mensaje("hola soy el i/o",conexion);
+    //enviar_mensaje("hola soy el i/o",conexion);
 
     while(1) {
         
         int pid;
-        int bytes = recibir_operacion(conexion);
+        int bytes = recv(conexion_scheduler, &pid, sizeof(int), MSG_WAITALL);
+
+        if(bytes <=0){
+            log_error(logger,"## Scheduler desconectado");
+            break;
+        }
 
         if(strcmp(tipo, "SLEEP") == 0){
            
-            ejecutar_sleep(conexion,pid);
+            ejecutar_sleep(pid);
         }
 
         else if(strcmp(tipo, "STDIN") == 0){
-            ejecutar_sleep(conexion,pid);
+            ejecutar_sleep(pid);
         }
         
         else if(strcmp(tipo, "STDOUT") == 0){
-            ejecutar_sleep(conexion,pid);
+            ejecutar_sleep(pid);
         }
 
         log_info(logger, "## PID: %d - FIN de IO", pid);
@@ -58,24 +66,57 @@ int main(int argc, char* argv[]) {
         
     }
 
+    //log_destroy(logger);
+    //config_destroy(logger);
+
     
     return 0;
 }
 
-void ejecutar_sleep(int socket_scheduler, int pid){
+void ejecutar_sleep(int pid){
+    
+    //recibe el tiempo de la socket
+    int tiempo_ms = 1000* recibir_operacion(conexion_scheduler);
+    usleep(tiempo_ms);
 
-    int tiempo_s = recibir_operacion(socket_scheduler);
-    usleep(tiempo_ms*1000);
+    log_info(logger,"## PID: %d - Haciendo sleep por %d milisegúndos",pid,tiempo_ms);
 }
 
-void ejecutar_stdin(int socket_scheduler, int pid){
+void ejecutar_stdin(int pid){
 
-    
+    //recibe la cantidad de de caracteres que tiene que leer
+    int cantidad = recibir_operacion(conexion_scheduler);
+
+    log_info(logger, "## PID: %d - Ingrese %d caracteres:", pid, cantidad);
+
+    char* buffer =calloc(cantidad + 1, 1);
+
+    if (buffer == NULL){
+        printf("a");
+        return;
+    }
+
+    fgets(buffer, cantidad + 1, stdin);
+    send(conexion_scheduler,buffer,cantidad,0);
+    free(buffer);
 }
 
-void ejecutar_stdout(int socket_scheduler, int pid){
-    //Recibir el contenido a imprimir 
+void ejecutar_stdout(int pid){
+    //Recibir el contenido a imprimir
+    //Deberia mandar el tamaño y luego el contenido 
 
-    
+    int tamanio = recibir_operacion(conexion_scheduler);
+    char* contenido = calloc(tamanio+1, 1);
+
+    if(buffer == NULL){
+        printf("a");
+        return;
+    }
+
+    recv(conexion_scheduler,contenido,tamanio,MSG_WAITALL);
+
+    log_info(logger, "## PID: %d - %s", pid, contenido);
+
+    free(contenido);
     
 }
