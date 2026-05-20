@@ -57,6 +57,7 @@ void *atender_cliente(void* socket){
 			int tamanio;
             recv(socket_cliente, &tamanio, sizeof(int), 0);
 			log_info(memory_logger,"## Memory Stick de <TAMANIO> bytes Conectada");
+			
 			break;
 		case SWAP:
 			log_info(memory_logger,"Se conecto una SWAP");
@@ -92,8 +93,47 @@ void* atender_cpu(void* socket){
 
 		switch (cod_op) {
 		case OBTENER_INSTRUCCION:
+			//recibir el pc y pid que manda la cpu
+			t_list* datos = recibir_paquete(socket_cliente);
+			int* pc = list_get(datos, 0);
+			int* pid = list_get(datos, 1);
+			list_destroy_and_destroy_elements(datos, free);
+
+			t_proceso* proceso = buscar_proceso(pid);
+
+			//leer la instruccion del numero "pc" del archivo
+			char* instruccion = obtener_instruccion(proceso->path_instrucciones,pc);
+
+			log_info(memory_logger, "falta");
+
+			//mandar la instrucción a la CPU
+
+			t_paquete* paquete =crear_paquete(OBTENER_INSTRUCCION);
+			agregar_a_paquete(paquete,&instruccion,strlen(instruccion) + 1);
+			enviar_paquete(paquete, socket_cliente);
+			elimnar_paquete(paquete);
+
+			free(instruccion);
+
 			break;
 		case OBTENER_CONTEXTO:
+			//Tomar los datos de un paquete
+			t_list* datos = recibir_paquete(socket_cliente);
+
+			int pid =  *(int*) list_get(datos,0);
+			//si no funciona 
+			//int* pid = list_get(datos, 0);
+			list_destroy_and_destroy_elements(datos, free);
+
+			t_proceso* proceso = buscar_proceso(pid);
+
+			t_paquete* paquete = crear_paquete(OBTENER_CONTEXTO);
+			agregar_a_paquete(paquete,&proceso->contexto,sizeof(t_contextoEjecucion));
+			enviar_paquete(paquete, socket_cliente);
+			eliminar_paquete(paquete);
+
+			log_info(memory_logger, "## PID: %d - Contexto enviado", pid);
+			
 			break;
 		case ACTUALIZAR_CONTEXTO:
 			break;
@@ -108,6 +148,61 @@ void* atender_cpu(void* socket){
 	//liberar_conexion(socket_cliente); 
 
 }
+
+char* obtener_instruccion(char* path, int numero_linea){
+
+	FILE* archivo = fopen(path, "r");
+	if (archivo == NULL){
+		log_error(memory_logger,"No se pudo abrir el archivo");
+		return EXIT_FAILURE;
+	}
+
+	char* linea = NULL;
+	size_t longitud = 0;
+	int linea_actual=0;
+
+	while (getline(&linea,&longitud,archivo)!=-1){
+		
+		if(linea_actual==numero_linea){
+			linea[strcspn(linea,"\n")] = '\0';
+			fclose(archivo);
+			return linea;
+		}
+		linea_actual++;
+	}
+
+	fclose(archivo);
+	free(linea);
+
+	return strdup("EXIT");
+
+}
+
+t_proceso* buscar_proceso(pid){
+
+	pthread_mutex_lock(&mutex_procesos);
+
+	t_proceso* encontrado = NULL;
+
+	for(int i = 0; i< list_size(lista_procesos); i++){
+		t_proceso* proceso = list_get(lista_procesos, i);
+		if(p->pid == pid){
+			encontrado = proceso;
+			break;
+		}
+	}
+
+	pthread_mutex_unlock(&mutex_procesos);
+
+	return encontrado;
+
+
+}
+/* //queria usarlo para filtrar pero no puedo por la variable global
+bool es_el_proceso(void* elemento){
+	t_proceso* proceso = (t_proceso*) elemento;
+	return proceso->pid == pid_buscado;
+}*/
 
 void* atender_scheduler(void* socket){
 	int socket_scheduler = *(int *) socket;
@@ -178,9 +273,84 @@ t_contextoEjecucion* crear_contexto_vacio(){
 	return ctx;
 }
 
+//Copiar contexto de ejecución del Kernel scheduler
+//Enviar y recibir el contexto de ejecución desde y hacia la CPU
+
+//Enviar la dirección de los archivos de CPU
+//por cada PID se tiene un archivo pseudocodigo
+//Asociar un PID por Archivo pseudocidog
+
+//Enviar instrucciones a la CPU
+
+//la memoria seria con segmentación pura, por cada PID se tiene una base y limite
+//Definir un tamaño global que se ira aumentando el tamaño maximo de la memoria total
+//notificar al scheduler que dispone de mas memoria
+
+//Creacion de proceso
+/*
+	se va a recibir un PID y el path de un archivo de instrucciones
+	debera crear el contexto de ejecución del proceso, inicializando los registro en 0
+
+*/
+
+//Creación de segmento
+/*
+	crear un segmento de kernel memory, recibe el PID del proceso, un ID de segmento y 
+	el tamaño que debe tener el nuevo segmento
+	... tiene muchos matices
+
+*/
+
+//Eliminacion de segmento
+/*
+	Se recibe como paraemtro el PiD y el ID del segmento a eliminar
+	Se eliminar dicha entrada en la tabla de segmentos del proceso
+	Se marca como espacio libre en la memoria
+*/
+
+//Suspension de proceso
+/*
+	Se deben mover todo los segmentos de la memoria stick a bloques dentro del modulo SWAp
+	Se mueve de a 1 segmento y se libera la memoria una vez que el mismo se encuentre copiada
+
+	... criterios de movimiento de cada segmentos 
+
+*/
+
+//Finalizacion de proceos
+/*
+	Esta operacion se utiliza para finalizar el proceso
+	Se recibe un PID y se libera todo los segmentos asociados al proceso
+	y todas las estructuras asociadas al mismo
 
 
+*/
+
+//lectura de datos
+/*
+	Va a estar asociada a un pedido directo de scheduler
+	va a oficar de intermedario entre la IO de tipo STDOUT y el Memory
+	pidiendole los bytes determinados que se encuentra almacenada en uno o varios memory stick
+
+	se recibe como parametros
+	*direccion logica y tamaño a leer
+
+	Se necesita una traducción de la dirección logica a fisica 
 
 
+*/
+
+//Escritura de datos
+/*
+	va a estar asociada a un pedido directo kernel scheduler
+	que comienza la IO de tipo STDIN
+
+	pidiendole que escriba una serie de bytes en uno o varios memory stick
+
+	recibe una direccion logica y una cantidad de bytes a escribir
+
+	se necesita la traducción de la dirección logica a fisica 
+
+*/
 
 

@@ -25,5 +25,4 @@ void incializar_config(){
     PUERTO_ESCUCHA = config_get_string_value(memory_config,"PUERTO_ESCUCHA");
     SCRIPTS_BASEPATH = config_get_string_value(memory_config,"SCRIPTS_BASEPATH");
 
-
 }
