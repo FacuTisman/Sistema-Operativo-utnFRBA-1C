@@ -6,11 +6,12 @@
 #include <pthread.h>
 #include <semaphore.h>
 #include <commons/collections/queue.h>
+#include <commons/collections/list.h>
 
 
 extern t_queue* cola_new;
 extern t_queue* cola_ready;
-extern t_queue* cola_running;
+extern t_list* lista_running;
 extern t_queue* cola_blocked;
 extern t_queue* cola_blocked_susp;
 extern t_queue* cola_ready_susp;
@@ -58,19 +59,20 @@ void iniciar_planificador_LP();
 // void iniciar_planificador_MP();
 void iniciar_planificador_CP();
 
-// Estructura para pasarle datos al hilo de IO
-typedef struct {
-    t_pcb* proceso;
-    t_io*  io;
-    int    param;   // milisegundos para SLEEP, tamaño para STDIN/STDOUT
-} t_args_io;
+//ESTRUCTURAS PARA SYSCALLS
+    // Estructura para pasarle datos al hilo de IO
+    typedef struct {
+        t_pcb* proceso;
+        t_io*  io;
+        int    param;   // milisegundos para SLEEP, tamaño para STDIN/STDOUT
+    } t_args_io;
 
-typedef struct {
-    char*    nombre;          // "mutex_archivo", "mutex_1", etc.
-    int      tomado;          // 0 = libre, 1 = tomado
-    t_pcb*   proceso_dueño;   // quién lo tiene tomado ahora
-    t_queue* cola_espera;     // procesos bloqueados esperando este mutex
-} t_mutex_simulado;
+    typedef struct {
+        char*    nombre;          // "mutex_archivo", "mutex_1", etc.
+        int      tomado;          // 0 = libre, 1 = tomado
+        t_pcb*   proceso_dueño;   // quién lo tiene tomado ahora
+        t_queue* cola_espera;     // procesos bloqueados esperando este mutex
+    } t_mutex_simulado;
 
 extern t_list*          lista_mutex;
 extern pthread_mutex_t  mutex_lista_mutex; // para proteger la lista
@@ -78,7 +80,8 @@ extern pthread_mutex_t  mutex_lista_mutex; // para proteger la lista
 void syscall_mutex_create(char* nombre);
 void syscall_mutex_lock(t_pcb* proceso, char* nombre);
 void syscall_mutex_unlock(t_pcb* proceso, char* nombre);
-
-
-
+t_pcb* buscar_proceso_por_pid(int);
+void remover_proceso_running(t_pcb*);
+void finalizar_proceso(t_pcb* proceso);
+bool comparar_nombre_mutex();
 #endif

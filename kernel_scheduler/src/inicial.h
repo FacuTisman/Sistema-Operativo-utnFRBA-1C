@@ -29,7 +29,7 @@ typedef struct{
 typedef struct 
 {
     int socket_cpu;
-    int pid_ejecutandose; // -1 no se ejecuta nada SOY FRANCO TILVE 
+    int pid_ejecutandose; // -1 no se ejecuta nada
     int estado_ocupacion; // 1 ocupada, 0 desocupada
 }t_cpu;
 

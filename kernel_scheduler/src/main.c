@@ -1,5 +1,6 @@
 #include "inicial.h"
 #include "planificador.h"
+#include "extra.h"
 
 int main(int argc, char* argv[]) {
 
@@ -78,8 +79,9 @@ void *atender_cliente(void* socket){
 			list_add(lista_cpus,cpu_a_agregar);
 			pthread_mutex_unlock(&mutex_cpus);
 			sem_post(&sem_cpu_libre);
-
-			atender_cpu(cpu_a_agregar);
+			pthread_t hilo_cpu;
+			pthread_create(&hilo_cpu,NULL,atender_cpu,cpu_a_agregar);
+			pthread_detach(hilo_cpu);
     
 			break;
 
@@ -108,6 +110,4 @@ void *atender_cliente(void* socket){
 	return EXIT_SUCCESS;
 
 }
-
-
 
