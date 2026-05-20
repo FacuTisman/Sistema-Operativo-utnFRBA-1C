@@ -243,3 +243,9 @@ int recibir_id(int socket){
     }
 }
 
+char* recibir_string(int socket){
+	return "a";
+}
+int recibir_int(int socket){
+	return -1;
+}

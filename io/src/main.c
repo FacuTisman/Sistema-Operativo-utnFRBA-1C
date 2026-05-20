@@ -51,18 +51,18 @@ int main(int argc, char* argv[]) {
         }
 
         else if(strcmp(tipo, "STDIN") == 0){
-            ejecutar_sleep(pid);
+            ejecutar_stdin(pid);
         }
         
         else if(strcmp(tipo, "STDOUT") == 0){
-            ejecutar_sleep(pid);
+            ejecutar_stdout(pid);
         }
 
         log_info(logger, "## PID: %d - FIN de IO", pid);
 
         op_code confirmacion = FIN_IO;
 
-        send(conexion,&confirmacion, sizeof(int),0);
+        send(conexion_scheduler,&confirmacion, sizeof(int),0);
         
     }
 
@@ -108,7 +108,7 @@ void ejecutar_stdout(int pid){
     int tamanio = recibir_operacion(conexion_scheduler);
     char* contenido = calloc(tamanio+1, 1);
 
-    if(buffer == NULL){
+    if(contenido == NULL){
         printf("a");
         return;
     }

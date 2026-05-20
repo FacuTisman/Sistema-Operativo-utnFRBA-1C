@@ -32,5 +32,11 @@ void *atender_cliente(void* socket);
 t_contextoEjecucion* crear_contexto_vacio();
 void* atender_cpu(void*);
 void* atender_scheduler(void*);
+char* obtener_instruccion(char*, int);
+t_proceso* buscar_proceso(int);
+void buscar_instruccion(int);
+void obtener_contexto(int);
+void actualizar_contexto(int);
+
 
 #endif

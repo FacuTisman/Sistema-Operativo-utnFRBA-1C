@@ -37,9 +37,19 @@ typedef enum
 	LEER_MEMORIA, 
     ESCRIBIR_MEMORIA,
 
+	//CPU A SCHEDULER
+	SYSCALL_IO_SLEEP,
+	SYSCALL_IO_STDIN,
+	SYSCALL_IO_STDOUT,
+	SYSCALL_MUTEX_CREATE,
+	SYSCALL_MUTEX_LOCK,
+	SYSCALL_MUTEX_UNLOCK,
+	SYSCALL_EXIT,
+
 	//IO A SCHEDULER
 	FIN_IO,
-
+	//SCHEDULER A IO
+	IO_REQUEST,
 	//INTERRUPCIONES
 	FIN_QUANTUM,
 	DESALOJO_PRIORIDAD,
@@ -83,4 +93,6 @@ void recibir_mensaje(int,t_log *);
 int recibir_operacion(int);
 
 int recibir_id(int);
+char* recibir_string(int);
+int recibir_int(int);
 #endif /* CONEXION_H_ */

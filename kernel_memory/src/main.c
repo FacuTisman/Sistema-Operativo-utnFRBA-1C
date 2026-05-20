@@ -54,8 +54,8 @@ void *atender_cliente(void* socket){
 
 			break;
 		case MEMORY_STICK:
-			int tamanio;
-            recv(socket_cliente, &tamanio, sizeof(int), 0);
+			//int tamanio;
+            //recv(socket_cliente, &tamanio, sizeof(int), 0);
 			log_info(memory_logger,"## Memory Stick de <TAMANIO> bytes Conectada");
 			
 			break;
@@ -64,7 +64,7 @@ void *atender_cliente(void* socket){
 			break;
 		case KERNEL_SCHEDULER:
 
-			log_info(memory_logger,"## Se conecto Kernel Scheduler - FD del socket:%d", *socket_cliente );
+			//log_info(memory_logger,"## Se conecto Kernel Scheduler - FD del socket:%d", *socket_cliente );
 			
 			pthread_t hilo_scheduler;
 			pthread_create(&hilo_scheduler,NULL,atender_scheduler,socket_cliente);
@@ -85,6 +85,8 @@ void *atender_cliente(void* socket){
 
 void* atender_cpu(void* socket){
 	int socket_cliente = *(int *)socket;
+	
+	//int* socket_cliente = socket;
 
 	free(socket);
 
@@ -93,59 +95,15 @@ void* atender_cpu(void* socket){
 
 		switch (cod_op) {
 		case OBTENER_INSTRUCCION:
-			//recibir el pc y pid que manda la cpu
-			t_list* datos = recibir_paquete(socket_cliente);
-			int* pc = list_get(datos, 0);
-			int* pid = list_get(datos, 1);
-			list_destroy_and_destroy_elements(datos, free);
-
-			t_proceso* proceso = buscar_proceso(pid);
-
-			//leer la instruccion del numero "pc" del archivo
-			char* instruccion = obtener_instruccion(proceso->path_instrucciones,pc);
-
-			log_info(memory_logger, "falta");
-
-			//mandar la instrucción a la CPU
-
-			t_paquete* paquete =crear_paquete(OBTENER_INSTRUCCION);
-			agregar_a_paquete(paquete,&instruccion,strlen(instruccion) + 1);
-			enviar_paquete(paquete, socket_cliente);
-			elimnar_paquete(paquete);
-
-			free(instruccion);
-
+			buscar_instruccion(socket_cliente);
 			break;
+			
 		case OBTENER_CONTEXTO:
-			//Tomar los datos de un paquete
-			t_list* datos = recibir_paquete(socket_cliente);
-
-			int pid =  *(int*) list_get(datos,0);
-			//si no funciona 
-			//int* pid = list_get(datos, 0);
-			list_destroy_and_destroy_elements(datos, free);
-
-			t_proceso* proceso = buscar_proceso(pid);
-
-			t_paquete* paquete = crear_paquete(OBTENER_CONTEXTO);
-			agregar_a_paquete(paquete,&proceso->contexto,sizeof(t_contextoEjecucion));
-			enviar_paquete(paquete, socket_cliente);
-			eliminar_paquete(paquete);
-
-			log_info(memory_logger, "## PID: %d - Contexto enviado", pid);
-			
+			obtener_contexto(socket_cliente);
 			break;
+
 		case ACTUALIZAR_CONTEXTO:
-
-			t_list* datos = recibir_paquete(socket_cliente);
-			t_contextoEjecucion* contexto_nuevo= list_get(datos,0);
-
-			t_proceso* proceso = buscar_proceso(contexto_nuevo->pid);
-
-			t_paquete* paquete = crear_paquete(ACTUALIZAR_CONTEXTO);
-			agregar_a_paquete(paquete,&proceso)
-			
-
+			actualizar_contexto(socket_cliente);
 			break;
 
 		default:
@@ -159,12 +117,76 @@ void* atender_cpu(void* socket){
 
 }
 
+void buscar_instruccion(int socket_cliente){
+
+	//recibir el pc y pid que manda la cpu
+	t_list* datos = recibir_paquete(socket_cliente);		
+
+	int* pc = list_get(datos, 0);
+	int* pid = list_get(datos, 1);
+			
+	list_destroy_and_destroy_elements(datos,free);
+
+	t_proceso* proceso = buscar_proceso(*pid);
+
+	//leer la instruccion del numero "pc" del archivo
+	char* instruccion = obtener_instruccion(proceso->path_instrucciones,*pc);
+
+	log_info(memory_logger, "falta");
+
+	//mandar la instrucción a la CPU
+
+	t_paquete* paquete =crear_paquete(OBTENER_INSTRUCCION);
+	agregar_a_paquete(paquete,&instruccion,strlen(instruccion) + 1);
+	enviar_paquete(paquete, socket_cliente);
+	eliminar_paquete(paquete);
+
+	free(instruccion);
+
+}
+
+void obtener_contexto(int socket_cliente){
+
+	//Tomar los datos de un paquete
+	t_list* datos = recibir_paquete(socket_cliente);
+
+	int* pid = list_get(datos,0);
+
+	list_destroy_and_destroy_elements(datos, free);
+
+	t_proceso* proceso = buscar_proceso(*pid);
+
+	t_paquete* paquete = crear_paquete(OBTENER_CONTEXTO);
+	agregar_a_paquete(paquete,&proceso->contexto,sizeof(t_contextoEjecucion));
+	enviar_paquete(paquete, socket_cliente);
+	eliminar_paquete(paquete);
+
+	//log_info(memory_logger, "## PID: %d - Contexto enviado", pid);
+
+}
+
+void actualizar_contexto(int socket_cliente){
+
+	t_list* datos1 = recibir_paquete(socket_cliente);
+
+	t_contextoEjecucion* contexto_nuevo= list_get(datos1,0);
+
+	t_proceso* proceso1 = buscar_proceso(contexto_nuevo->pid);
+
+	memcpy(proceso1->contexto,contexto_nuevo,sizeof(t_contextoEjecucion));
+
+	list_destroy_and_destroy_elements(datos1,free);
+
+	log_info(memory_logger,"## PID: %d - Contexto actualizado", contexto_nuevo->pid);
+
+}
+
 char* obtener_instruccion(char* path, int numero_linea){
 
 	FILE* archivo = fopen(path, "r");
 	if (archivo == NULL){
 		log_error(memory_logger,"No se pudo abrir el archivo");
-		return EXIT_FAILURE;
+		exit(EXIT_FAILURE);
 	}
 
 	char* linea = NULL;
@@ -184,35 +206,25 @@ char* obtener_instruccion(char* path, int numero_linea){
 	fclose(archivo);
 	free(linea);
 
-	return strdup("EXIT");
-
+	return "exit";
 }
 
-t_proceso* buscar_proceso(pid){
 
-	pthread_mutex_lock(&mutex_procesos);
-
-	t_proceso* encontrado = NULL;
-
-	for(int i = 0; i< list_size(lista_procesos); i++){
-		t_proceso* proceso = list_get(lista_procesos, i);
-		if(p->pid == pid){
-			encontrado = proceso;
-			break;
-		}
+t_proceso* buscar_proceso(int pid_buscado){
+	
+	bool el_proceso(void* elemento){
+		t_proceso* proceso = (t_proceso*) elemento;
+		return proceso->pid == pid_buscado;
 	}
 
-	pthread_mutex_unlock(&mutex_procesos);
+	//pthread_mutex_lock(&mutex_proceso); se utiliza semaforos?
+		t_proceso* resultado = list_find(lista_procesos, el_proceso);
+	//pthread_mutex_unlock(&mutex_proceso);
 
-	return encontrado;
+	return resultado;
 
-
+	//return list_find(lista_procesos, el_proceso);
 }
-/* //queria usarlo para filtrar pero no puedo por la variable global
-bool es_el_proceso(void* elemento){
-	t_proceso* proceso = (t_proceso*) elemento;
-	return proceso->pid == pid_buscado;
-}*/
 
 void* atender_scheduler(void* socket){
 	int socket_scheduler = *(int *) socket;
@@ -242,10 +254,10 @@ void* atender_scheduler(void* socket){
 			    nuevo_proceso->contexto = crear_contexto_vacio();
 				
 			    pthread_mutex_lock(&mutex_procesos);
-			    list_add(lista_procesos,nuevo);
+			    list_add(lista_procesos,nuevo_proceso);
 			    pthread_mutex_unlock(&mutex_procesos);
 
-			    log_info(memory_logger,"## PID: %d - Proceso creado", *pid);
+			    //log_info(memory_logger,"## PID: %d - Proceso creado", *pid);
 
 			    list_destroy_and_destroy_elements(datos,free);
 
@@ -256,7 +268,7 @@ void* atender_scheduler(void* socket){
 				break;
 
 			default:
-				log_warning(memory_logger, "Operacion desconocida para CPU");
+				//log_warning(memory_logger, "Operacion desconocida para CPU");
 				break;
 		}
 	}
@@ -320,7 +332,7 @@ t_contextoEjecucion* crear_contexto_vacio(){
 
 //Suspension de proceso
 /*
-	Se deben mover todo los segmentos de la memoria stick a bloques dentro del modulo SWAp
+	Se deben mover todo los segmentos  de la memoria stick a bloques dentro del modulo SWAp
 	Se mueve de a 1 segmento y se libera la memoria una vez que el mismo se encuentre copiada
 
 	... criterios de movimiento de cada segmentos 
