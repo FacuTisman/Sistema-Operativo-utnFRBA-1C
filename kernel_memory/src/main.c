@@ -136,6 +136,16 @@ void* atender_cpu(void* socket){
 			
 			break;
 		case ACTUALIZAR_CONTEXTO:
+
+			t_list* datos = recibir_paquete(socket_cliente);
+			t_contextoEjecucion* contexto_nuevo= list_get(datos,0);
+
+			t_proceso* proceso = buscar_proceso(contexto_nuevo->pid);
+
+			t_paquete* paquete = crear_paquete(ACTUALIZAR_CONTEXTO);
+			agregar_a_paquete(paquete,&proceso)
+			
+
 			break;
 
 		default:
@@ -226,11 +236,11 @@ void* atender_scheduler(void* socket){
 			    char* path_completo =malloc(strlen(SCRIPTS_BASEPATH)+strlen(path_relativo) + 2);
 			    sprintf(path_completo, "%s/%s",SCRIPTS_BASEPATH,path_relativo);
 
-				t_proceso* nuevo = malloc(sizeof(t_proceso));
-			    nuevo->pid = *pid;
-			    nuevo->path_instrucciones = path_completo;
-			    nuevo->contexto = crear_contexto_vacio();
-				log_info(memory_logger,"llegue aca");
+				t_proceso* nuevo_proceso = malloc(sizeof(t_proceso));
+			    nuevo_proceso->pid = *pid;
+			    nuevo_proceso->path_instrucciones = path_completo;
+			    nuevo_proceso->contexto = crear_contexto_vacio();
+				
 			    pthread_mutex_lock(&mutex_procesos);
 			    list_add(lista_procesos,nuevo);
 			    pthread_mutex_unlock(&mutex_procesos);
@@ -257,20 +267,20 @@ void* atender_scheduler(void* socket){
 }
 
 t_contextoEjecucion* crear_contexto_vacio(){
-	t_contextoEjecucion* ctx = malloc(sizeof(t_contextoEjecucion));
-	ctx->PC = 0;
-	ctx->registros.AX = 0;
-	ctx->registros.BX = 0;
-	ctx->registros.CX = 0;
-	ctx->registros.DX = 0;
-	ctx->registros.EAX = 0;
-	ctx->registros.EBX = 0;
-	ctx->registros.ECX = 0;
-	ctx->registros.EDX = 0;
-	ctx->registros.SI = 0;
-	ctx->registros.DI = 0;
-	ctx->tabla_segmentos = list_create();
-	return ctx;
+	t_contextoEjecucion* contexto = malloc(sizeof(t_contextoEjecucion));
+	contexto->PC = 0;
+	contexto->registros.AX = 0;
+	contexto->registros.BX = 0;
+	contexto->registros.CX = 0;
+	contexto->registros.DX = 0;
+	contexto->registros.EAX = 0;
+	contexto->registros.EBX = 0;
+	contexto->registros.ECX = 0;
+	contexto->registros.EDX = 0;
+	contexto->registros.SI = 0;
+	contexto->registros.DI = 0;
+	contexto->tabla_segmentos = list_create();
+	return contexto;
 }
 
 //Copiar contexto de ejecución del Kernel scheduler
