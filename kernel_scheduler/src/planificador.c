@@ -13,8 +13,8 @@ sem_t sem_cpu_libre;
 sem_t sem_hay_proceso_en_ready;   
 
 
-char* algoritmo_actual = config_get_string_value(scheduler_config,"PLANIFICATION_ALGORITHM");     
-int quantum_ms = config_get_int_value(scheduler_config,"RR_QUANTUM"); 
+char* algoritmo_actual;     
+int quantum_ms; 
 
 t_list* lista_cpus;
 t_list* lista_ios;
@@ -28,6 +28,8 @@ pthread_mutex_t mutex_ready = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_ready_susp = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_block = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_block_susp = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_running = PTHREAD_MUTEX_INITIALIZER;
+
 pthread_mutex_t mutex_lista_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 void syscall_mutex_create(char* nombre) {
@@ -123,16 +125,20 @@ void inicializar_planificadores(void){
     cola_blocked      = queue_create();
     cola_blocked_susp = queue_create();
     cola_ready_susp   = queue_create();
-
+    algoritmo_actual = config_get_string_value(scheduler_config,"PLANIFICATION_ALGORITHM");  
+    if(algoritmo_actual=="RR"){   
+        quantum_ms = config_get_int_value(scheduler_config,"RR_QUANTUM"); 
+    }
     lista_cpus = list_create();
+    lista_ios = list_create();
 
     sem_init(&sem_hay_proceso_en_new, 0, 0);
     sem_init(&sem_cpu_libre,          0, 0); 
-    sem_init(&sem_hay_proceso_en_ready 0, 0);
+    sem_init(&sem_hay_proceso_en_ready, 0, 0);
 
     iniciar_planificador_LP();
     //iniciar_planificador_MP();
-    iniciar_panificador_CP();
+    iniciar_planificador_CP();
 }
 
 void iniciar_planificador_LP(){
@@ -173,7 +179,7 @@ pthread_mutex_t obtener_mutex(t_estado estado){
             return mutex_block_susp;
         case SUSP_READY:   
             return mutex_ready_susp;
-        default 
+        default :
             log_error(scheduler_logger,"NO ENCONTRO MUTEX");
             break;
     }
@@ -222,7 +228,10 @@ t_pcb *seleccionar_proceso(char* algoritmo)
 {
 
     if(algoritmo=="FIFO" || algoritmo =="RR"){
-        return queue_pop(cola_ready);
+        pthread_mutex_lock(&mutex_ready);
+        t_pcb* proceso_obtenido = queue_pop(cola_ready);
+        pthread_mutex_unlock(&mutex_ready);
+        return;
     }
     else if(algoritmo == "CMN"){  
         return seleccionar_proceso_cmn();

@@ -10,6 +10,7 @@
 
 extern t_queue* cola_new;
 extern t_queue* cola_ready;
+extern t_queue* cola_running;
 extern t_queue* cola_blocked;
 extern t_queue* cola_blocked_susp;
 extern t_queue* cola_ready_susp;
@@ -17,7 +18,12 @@ extern t_queue* cola_ready_susp;
 
 extern pthread_mutex_t mutex_new;
 extern pthread_mutex_t mutex_ready;
+extern pthread_mutex_t mutex_ready_susp;
 extern pthread_mutex_t mutex_block;
+extern pthread_mutex_t mutex_block_susp;
+extern pthread_mutex_t mutex_running;
+
+extern pthread_mutex_t mutex_lista_mutex;
 extern pthread_mutex_t mutex_cpus;
 
 extern sem_t sem_hay_proceso_en_new;
@@ -27,7 +33,7 @@ extern t_list* lista_cpus;
 
 
 extern sem_t sem_hay_proceso_en_ready;
-extern int algoritmo_actual;        
+extern char* algoritmo_actual;        
 extern int quantum_ms;     
 
 extern t_list* lista_ios;
@@ -37,20 +43,20 @@ void manejar_io(t_pcb* proceso, char* tipo_io, int param);
 void* hilo_atender_io(void* arg);
 
 void iniciar_planificador_CP(void);
-void* planificador_corto_plazo(void* arg);
+void* planificador_corto_plazo();
 t_pcb* seleccionar_algoritmo(char* algoritmo);
 t_cpu* obtener_cpu_libre(void);
 void cambiar_estado(t_pcb*, t_estado);
 t_queue* obtener_cola_destino(t_estado);
 char* nombre_estado(t_estado);
-void* planificador_largo_plazo(void*);
+void* planificador_largo_plazo();
 void inicializar_planificadores(void);
-t_queue* seleccionar_proceso_cmn();
+t_pcb* seleccionar_proceso_cmn(); //falta uno que eliga la cola
 
 
 void iniciar_planificador_LP();
 // void iniciar_planificador_MP();
-// void iniciar_panificador_CP();
+void iniciar_planificador_CP();
 
 // Estructura para pasarle datos al hilo de IO
 typedef struct {
