@@ -14,7 +14,7 @@ t_contextoEjecucion* solicitar_contexto(int socket_memory, int pid){
     enviar_paquete(enviar_pid,socket_memory);
     log_info(logger_cpu,"envie pid");
     eliminar_paquete(enviar_pid);
-
+    recibir_operacion(socket_memory);
     t_contextoEjecucion* contexto_obtenido= recibir_contexto(socket_memory);
     log_info(logger_cpu,"encontre contexto");
     return contexto_obtenido;
@@ -46,7 +46,9 @@ char* fetch(t_contextoEjecucion* contexto, int socket_memory){
 
     enviar_paquete(paquete_instruccion, socket_memory);
     eliminar_paquete(paquete_instruccion);
-    
+
+    recibir_operacion(socket_memory);
+
     t_list* valores= recibir_paquete(socket_memory);
     char* instruccion_recibida = strdup((char*) list_get(valores, 0));
     list_destroy_and_destroy_elements(valores, free);
@@ -57,7 +59,8 @@ char* fetch(t_contextoEjecucion* contexto, int socket_memory){
 }
 
 void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion){
-  /*  char** partes = string_split(instruccion, " ");
+
+    char** partes = string_split(instruccion, " ");
     char* operacion = partes[0];
 
     t_instruccion_cpu tipo = obtener_tipo_instruccion(operacion);
@@ -126,13 +129,14 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion){
         case INIT_PROC:
             break;
         case EXIT:
-            break;*/
+            break;
 }
 
 void ejecutar_ciclo_instruccion(t_contextoEjecucion* contexto, int socket_memory, int socket_scheduler){
     while(1) {
         char* instruccion = fetch(contexto, socket_memory);
         decode_y_execute(contexto, instruccion);
+
         contexto->PC++;
         
         // Check interrupt AL FINAL de cada ciclo
@@ -147,7 +151,8 @@ void ejecutar_ciclo_instruccion(t_contextoEjecucion* contexto, int socket_memory
     actualizarContexto(contexto, socket_memory);
     // devolver PID al scheduler con motivo
     
-    //enviar_a_scheduler(contexto->pid);//interrupcion VEN PARA ACA
+    enviar_a_scheduler(contexto->pid);
+    //interrupcion VEN PARA ACA
 }
 
 /*
