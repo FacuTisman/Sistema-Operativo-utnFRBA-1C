@@ -45,9 +45,8 @@ int main(int argc, char* argv[]) {
     while(1){
         int pid= esperar_procesos_del_scheduler(conexion_scheduler);
 
-        log_info(logger_cpu,"me dieron el pid del proceso");
         t_contextoEjecucion* contexto= solicitar_contexto(conexion_memory, pid);
-        log_info(logger_cpu,"recibi el contexto");
+ 
         ejecutar_ciclo_instruccion(contexto, conexion_memory,conexion_scheduler);
     }
     return 0;
