@@ -35,6 +35,7 @@ typedef enum {
 
 extern t_log* logger_cpu;
 
+
 void actualizarContexto(t_contextoEjecucion* contexto, int socket);
 
 
@@ -47,6 +48,5 @@ char* fetch(t_contextoEjecucion* contexto, int socket_memory);
 void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion);
 int check_interrupt(int socket);
 void finalizar_cpu(void);
-
-
+void enviar_a_scheduler(int pid, op_code, int socket);
 t_instruccion_cpu obtener_tipo_instruccion(char* operacion);

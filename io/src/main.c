@@ -30,6 +30,8 @@ int main(int argc, char* argv[]) {
     ip_scheduler = config_get_string_value(config,"IP_SCHEDULER");
     puerto_scheduler= config_get_string_value(config,"PUERTO_SCHEDULER");
     conexion_scheduler = crear_conexion(ip_scheduler,puerto_scheduler,IO);
+        
+    send(conexion_scheduler,tipo, strlen(tipo)+1,0);
     
     log_info(logger,"Conectado al kernel scheduler");
 
@@ -46,7 +48,7 @@ int main(int argc, char* argv[]) {
         }
 
         if(strcmp(tipo, "SLEEP") == 0){
-           
+        
             ejecutar_sleep(pid);
         }
 
@@ -77,9 +79,10 @@ void ejecutar_sleep(int pid){
     
     //recibe el tiempo de la socket
     int tiempo_ms = 1000* recibir_operacion(conexion_scheduler);
-    usleep(tiempo_ms);
 
     log_info(logger,"## PID: %d - Haciendo sleep por %d milisegúndos",pid,tiempo_ms);
+
+    usleep(tiempo_ms);
 }
 
 void ejecutar_stdin(int pid){

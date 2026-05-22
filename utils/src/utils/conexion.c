@@ -250,9 +250,22 @@ int recibir_id(int socket){
     }
 }
 
-char* recibir_string(int socket){
-	return "a";
+int recibir_int(int socket) {
+    int valor;
+    int bytes = recv(socket, &valor, sizeof(int), MSG_WAITALL);
+    
+    if(bytes > 0) {
+        return valor;
+    } else {
+        close(socket);
+        perror("Error al recibir int o cliente desconectado");
+        return -1;
+    }
 }
-int recibir_int(int socket){
-	return -1;
+
+char* recibir_string(int socket) {
+    int size;
+    char* string_recibido = (char*) recibir_buffer(&size, socket);
+    
+    return string_recibido;
 }

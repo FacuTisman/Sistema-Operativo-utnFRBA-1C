@@ -83,9 +83,9 @@ void *atender_cliente(void* socket){
 			break;
 
 		case IO:
-    		char* tipo_io = recibir_string(socket_cliente); 
+    		char* tipo_io = recibir_string(socket_cliente);
     		log_info(scheduler_logger, "## IO conectada - Tipo: %s", tipo_io);
-
+			
     		t_io* io_nueva = malloc(sizeof(t_io));
     		io_nueva->socket_io = socket_cliente;
     		io_nueva->tipo = tipo_io;

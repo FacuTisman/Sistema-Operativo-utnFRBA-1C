@@ -23,10 +23,8 @@ void* hilo_atender_io(void* arg) {
              proceso->pid);
 
     // BLOCKED → READY
-    pthread_mutex_lock(&mutex_ready);
-        cambiar_estado(proceso, READY);
-    pthread_mutex_unlock(&mutex_ready);
 
+    cambiar_estado(proceso, READY);
 
     sem_post(&sem_hay_proceso_en_ready);
 

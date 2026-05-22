@@ -2,6 +2,7 @@
 
 
 t_log* logger_cpu = NULL;
+bool seguir_ejecutando = true;
 
 int esperar_procesos_del_scheduler(int socket_scheduler){
     int pid= recibir_operacion(socket_scheduler);
@@ -63,9 +64,11 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion){
     char** partes = string_split(instruccion, " ");
     char* operacion = partes[0];
 
+    bool pc_modificado = false;
+
     t_instruccion_cpu tipo = obtener_tipo_instruccion(operacion);
 
-    log_info(logger_cpu, "## PID: %d - Ejecutando %s"contexto->pid,instruccion);
+    log_info(logger_cpu, "## PID: %d - Ejecutando %s",contexto->pid,instruccion);
 
 
     switch(tipo){
@@ -79,41 +82,67 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion){
             char* reg = partes[1];
             uint32_t valor = atoi(partes[2]);
 
-            asignar_registro(contexto,valor);
+            if (strcmp(reg, "PC") == 0)
+            {
+                contexto->PC = valor;
+                pc_modificado = true;
+            } else {
+            
+
+            asignar_registro(contexto, reg, valor);
+            }
             
             break;
         
         case SUM: 
+            char* reg_destino = partes[1];
+            char* reg_origen = partes[2];
+            
+            uint32_t valor_destino = obtener_registro(contexto, reg_destino);
+            uint32_t valor_origen = obtener_registro(contexto, reg_origen);
 
+            asignar_registro(contexto, reg_destino, valor_destino + valor_origen);
             break;
 
         case SUB:
+            char* reg_destino_sub = partes[1];
+            char* reg_origen_sub = partes[2];
+
+            uint32_t valor_destino_sub = obtener_registro(contexto, reg_destino_sub);
+            uint32_t valor_origen_sub = obtener_registro(contexto, reg_origen_sub);
+
+            asignar_registro(contexto, reg_destino_sub, valor_destino_sub - valor_origen_sub);
             break;
 
         case JNZ:
+
+            char* reg_jnz = partes[1];
+
+            uint32_t nuevo_pc = atoi(partes[2]);
+            uint32_t valor_jnz = obtener_registro(contexto, reg_jnz);
+
+            if (valor_jnz != 0) {
+                contexto->PC = nuevo_pc;
+                pc_modificado = true;
+            }
             break;
 
         case COPY_MEM:
             break;
-
+            
         case MOV_IN:
             break;
 
         case MOV_OUT:
             break;
         
-
-        //
         case MUTEX_CREATE:
             break;
 
         case MUTEX_LOCK:
             break;
 
-        case MUTE_UNLOCK:
-            break;
-
-        case MEM_ALLOC:
+        case MUTEX_UNLOCK:
             break;
 
         case MEM_ALLOC:
@@ -129,33 +158,55 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion){
         case INIT_PROC:
             break;
         case EXIT:
+            contexto->PC++;
+            pc_modificado = true;
+            seguir_ejecutando = false;
             break;
+        default:
+            log_error(logger_cpu, "PID: %d - Instrucción desconocida: %s", contexto->pid, operacion);
+}
+    if (seguir_ejecutando && !pc_modificado)
+    {
+        contexto->PC++;
+    }
+    
+
+    string_array_destroy(partes);
+}
+
+void enviar_a_scheduler(int pid, op_code interrupcion, int socket_scheduler){
+    t_paquete* paquete_con_pid = crear_paquete(interrupcion);
+    agregar_a_paquete(paquete_con_pid,&pid, sizeof(int));
+    
+    enviar_paquete(paquete_con_pid,socket_scheduler);
+    eliminar_paquete(paquete_con_pid);
+
 }
 
 void ejecutar_ciclo_instruccion(t_contextoEjecucion* contexto, int socket_memory, int socket_scheduler){
-    while(1) {
+    
+    seguir_ejecutando = true;
+    
+    while(seguir_ejecutando) {
         char* instruccion = fetch(contexto, socket_memory);
         decode_y_execute(contexto, instruccion);
-
-        contexto->PC++;
+        free(instruccion);
+        //contexto->PC++;
         
         // Check interrupt AL FINAL de cada ciclo
         int interrupcion = check_interrupt(socket_scheduler);
         if(interrupcion > 0) {
             log_warning(logger_cpu, "## Interrupción recibida");
-            
+            enviar_a_scheduler(contexto->pid, interrupcion, socket_scheduler);
             break;
             }
     }
 
     actualizarContexto(contexto, socket_memory);
-    // devolver PID al scheduler con motivo
-    
-    enviar_a_scheduler(contexto->pid);
-    //interrupcion VEN PARA ACA
+
 }
 
-/*
+
 t_instruccion_cpu obtener_tipo_instruccion(char* operacion) {
     if (strcmp(operacion, "NOOP") == 0) return NOOP;
 
@@ -187,25 +238,75 @@ t_instruccion_cpu obtener_tipo_instruccion(char* operacion) {
 
 uint32_t obtener_registro(t_contextoEjecucion* contexto, const char* registro){
 
-    if(strcmp(registro, "AX") == 0) return contexto->registro.AX;
-    if(strcmp(registro, "BX") == 0 ) return contexto->registro.BX;
-    if(strcmp(registro, "CX") == 0 ) return contexto->registro.CX; 
-    if(strcmp(registro, "BX") == 0 ) return contexto->registro.DX;
-    if(strcmp(registro, "BX") == 0 ) return contexto->registro.EAX;
-    if(strcmp(registro, "BX") == 0 ) return contexto->registro.EBX;
-    if(strcmp(registro, "BX") == 0 ) return contexto->registro.ECX;
-    if(strcmp(registro, "BX") == 0 ) return contexto->registro.EDX;
-    if(strcmp(registro, "BX") == 0 ) return contexto->registro.SI;
-    if(strcmp(registro, "BX") == 0 ) return contexto->registro.DI;
-    if(strcmp(registro, "BX") == 0 ) return contexto->PC;
+    if(strcmp(registro, "AX") == 0) return contexto->registros.AX;
+    if(strcmp(registro, "BX") == 0 ) return contexto->registros.BX;
+    if(strcmp(registro, "CX") == 0 ) return contexto->registros.CX; 
+    if(strcmp(registro, "DX") == 0 ) return contexto->registros.DX;
+    if(strcmp(registro, "EAX") == 0 ) return contexto->registros.EAX;
+    if(strcmp(registro, "EBX") == 0 ) return contexto->registros.EBX;
+    if(strcmp(registro, "ECX") == 0 ) return contexto->registros.ECX;
+    if(strcmp(registro, "EDX") == 0 ) return contexto->registros.EDX;
+    if(strcmp(registro, "SI") == 0 ) return contexto->registros.SI;
+    if(strcmp(registro, "DI") == 0 ) return contexto->registros.DI;
+    if(strcmp(registro, "PC") == 0 ) return contexto->PC;
     return 0;
 
 }
 
 void asignar_registro(t_contextoEjecucion* contexto, const char* registro, uint32_t valor){
 
-    if(strcmp(registro. "AX") == 0 ) { contexto->registro.AX = (uint8_t)valor; }
-    //...
+    if(strcmp(registro, "AX") == 0 ) { 
+        contexto->registros.AX = (uint8_t)valor; 
+        return; 
+    }
+
+    if(strcmp(registro, "BX") == 0 ) { 
+        contexto->registros.BX = (uint8_t)valor; 
+        return; 
+    }  
+
+    if(strcmp(registro, "CX") == 0 ) { 
+        contexto->registros.CX = (uint8_t)valor; 
+        return; 
+    }
+
+    if(strcmp(registro, "DX") == 0 ) { 
+        contexto->registros.DX = (uint8_t)valor; 
+        return; 
+    }
+
+    if(strcmp(registro, "EAX") == 0 ) { 
+        contexto->registros.EAX = valor;
+        return; 
+    }
+
+    if(strcmp(registro, "EBX") == 0 ) { 
+        contexto->registros.EBX = valor;
+        return; 
+    }
+
+    if(strcmp(registro, "ECX") == 0 ) { 
+        contexto->registros.ECX = valor;
+        return; 
+    }
+
+    if(strcmp(registro, "EDX") == 0 ) { 
+        contexto->registros.EDX = valor;
+        return; 
+    }
+
+    if(strcmp(registro, "SI") == 0 ) { 
+        contexto->registros.SI = valor;
+        return; 
+    }
+
+    if(strcmp(registro, "DI") == 0 ) { 
+        contexto->registros.DI = valor;
+        return; 
+    }
+
+    log_error(logger_cpu, "Registro desconocido: %s", registro);
+
 
 }
-*/
+

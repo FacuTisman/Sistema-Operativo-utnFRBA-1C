@@ -73,7 +73,7 @@ void syscall_mutex_lock(t_pcb* proceso, char* nombre) {
 
     if (mutex == NULL) {
         log_error(scheduler_logger, "(%d) intentó lockear mutex inexistente: %s",
-                  proceso->pid, nombre);
+                proceso->pid, nombre);
         return;
     }
 
@@ -91,9 +91,7 @@ void syscall_mutex_lock(t_pcb* proceso, char* nombre) {
 
         queue_push(mutex->cola_espera, proceso);
 
-        pthread_mutex_lock(&mutex_block);
-            cambiar_estado(proceso, BLOCKED);
-        pthread_mutex_unlock(&mutex_block);
+        cambiar_estado(proceso, BLOCKED);
 
         // La CPU quedó libre
         sem_post(&sem_cpu_libre);
@@ -125,9 +123,8 @@ void syscall_mutex_unlock(t_pcb* proceso, char* nombre) {
         log_info(scheduler_logger, "## (%d) Toma el Mutex %s", siguiente->pid, nombre);
 
         // BLOCKED → READY
-        pthread_mutex_lock(&mutex_ready);
-            cambiar_estado(siguiente, READY);
-        pthread_mutex_unlock(&mutex_ready);
+
+        cambiar_estado(siguiente, READY);
 
         sem_post(&sem_hay_proceso_en_ready);
     }
@@ -157,7 +154,7 @@ void inicializar_planificadores(void){
     iniciar_planificador_CP();
 }
 
-void iniciar_planificador_LP(){
+void iniciar_planificador_LP(){ // lanzamos el hilo 
     pthread_t hilo_largo_plazo;
 	pthread_create(&hilo_largo_plazo, NULL, planificador_largo_plazo, NULL);
 	pthread_detach(hilo_largo_plazo);  
@@ -392,7 +389,7 @@ void manejar_io(t_pcb* proceso, char* tipo_io, int param) {
     
     bool buscar_io_por_tipo(void* elemento){
 		t_io* io = (t_io*) elemento;
-		return io->tipo == tipo_io;
+		return strcmp(io->tipo, tipo_io) == 0;
 	}
 
     pthread_mutex_lock(&mutex_ios);
@@ -400,14 +397,14 @@ void manejar_io(t_pcb* proceso, char* tipo_io, int param) {
     pthread_mutex_unlock(&mutex_ios);
 
     if (io == NULL) {
-        log_error(scheduler_logger, "No hay modulo IO de tipo %s conectado", tipo_io);
-        return;
+        //si no hay, lo ignoro
+        remover_proceso_running(proceso);
+        cambiar_estado(proceso,READY);
     }
 
     // 2. Proceso pasa a BLOCKED
-    pthread_mutex_lock(&mutex_block);
-        cambiar_estado(proceso, BLOCKED);
-    pthread_mutex_unlock(&mutex_block);
+
+    cambiar_estado(proceso, BLOCKED);
 
     // Log obligatorio del enunciado
     log_info(scheduler_logger, "## (%d) - Solicitó syscall: %s", proceso->pid, tipo_io);
