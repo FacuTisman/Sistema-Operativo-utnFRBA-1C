@@ -12,9 +12,12 @@ t_contextoEjecucion* solicitar_contexto(int socket_memory, int pid){
     t_paquete* enviar_pid=crear_paquete(OBTENER_CONTEXTO);
     agregar_a_paquete(enviar_pid, &pid,sizeof(int));
     enviar_paquete(enviar_pid,socket_memory);
+    log_info(logger_cpu,"envie pid");
     eliminar_paquete(enviar_pid);
 
-    return recibir_contexto(socket_memory);
+    t_contextoEjecucion* contexto_obtenido= recibir_contexto(socket_memory);
+    log_info(logger_cpu,"encontre contexto");
+    return contexto_obtenido;
 }
 
 void actualizarContexto(t_contextoEjecucion* contexto, int socket_memory){

@@ -230,6 +230,13 @@ t_list* recibir_paquete(int socket_cliente)
 	return valores;
 }
 
+void enviar_id(int socket,int id_cpu){
+	pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
+	pthread_mutex_lock(&mutex);
+		send(socket, &id_cpu, sizeof(int), 0);
+	pthread_mutex_unlock(&mutex);
+}
+
 int recibir_id(int socket){
 	int id;
 	if(recv(socket,&id,sizeof(int),MSG_WAITALL)>0){

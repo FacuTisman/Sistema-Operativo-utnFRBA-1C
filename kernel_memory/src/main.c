@@ -19,28 +19,27 @@ int main(int argc, char* argv[]) {
 
 
 	//recv(server_kernel_memory,quien,  sizeof(t_modulo), 0);
+	while(1){
+		int socket_cliente = esperar_cliente(server_kernel_memory,memory_logger,"Se conecto un cliente");
 
-	pthread_t hilo_clientes;
-	pthread_create(&hilo_clientes,NULL,atender_cliente,NULL);
-	pthread_join(hilo_clientes, NULL);
-	//pthread_detach(hilo_clientes);
+		int* socket_cliente_ptr = malloc(sizeof(int));
+		*socket_cliente_ptr = socket_cliente;
 
-	//return EXIT_SUCCESS;    
-	printf("Esto aca ");
+		pthread_t hilo_clientes;
+		pthread_create(&hilo_clientes,NULL,atender_cliente,socket_cliente_ptr);
+		pthread_detach(hilo_clientes);
+	}
+	return EXIT_SUCCESS;    
+
 
 }
 
 void *atender_cliente(void* socket){
-	
-	while (1) {
-		
-		int cod_op_handshake;
 
-		int* socket_cliente = malloc(sizeof(int));
-		*socket_cliente = esperar_cliente(server_kernel_memory,memory_logger,"Se conecto un cliente");
+		int socket_cliente = *(int*) socket;
+		free(socket);
+		int cod_op_handshake = recibir_operacion(socket_cliente);
 
-		cod_op_handshake = recibir_operacion(*socket_cliente);
-		//printf("%d",cod_op_handshake);
 
 		switch (cod_op_handshake) {
 
@@ -48,8 +47,11 @@ void *atender_cliente(void* socket){
 			int id_cpu = recibir_id(socket_cliente);
 			log_info(memory_logger,"## CPU %d Conectada", id_cpu);
 		
+			int* socket_para_cpu = malloc(sizeof(int));
+            *socket_para_cpu = socket_cliente;
+
 			pthread_t hilo_cpu;
-			pthread_create(&hilo_cpu,NULL,atender_cpu,socket_cliente);
+			pthread_create(&hilo_cpu,NULL,atender_cpu,socket_para_cpu);
 			pthread_detach(hilo_cpu);
 
 			break;
@@ -64,10 +66,13 @@ void *atender_cliente(void* socket){
 			break;
 		case KERNEL_SCHEDULER:
 
-			//log_info(memory_logger,"## Se conecto Kernel Scheduler - FD del socket:%d", *socket_cliente );
+			log_info(memory_logger,"## Se conecto Kernel Scheduler - FD del socket:%d", socket_cliente );
+			
+			int* socket_para_scheduler = malloc(sizeof(int));
+            *socket_para_scheduler = socket_cliente;
 			
 			pthread_t hilo_scheduler;
-			pthread_create(&hilo_scheduler,NULL,atender_scheduler,socket_cliente);
+			pthread_create(&hilo_scheduler,NULL,atender_scheduler,socket_para_scheduler);
 			pthread_detach(hilo_scheduler);
 
 			break;
@@ -76,23 +81,23 @@ void *atender_cliente(void* socket){
 			return NULL;
 		default:
 			log_warning(memory_logger,"Handshake Desconocido");
-			liberar_conexion(*socket_cliente);
+			liberar_conexion(socket_cliente);
 			break;
 		}
-	}
-
+	
+	return EXIT_SUCCESS;
 }
 
 void* atender_cpu(void* socket){
 	int socket_cliente = *(int *)socket;
 	
+	free(socket);
 	//int* socket_cliente = socket;
 
-	free(socket);
 
 	while(1){
 		int cod_op = recibir_operacion(socket_cliente);
-
+		printf("me llego: %d", cod_op);
 		switch (cod_op) {
 		case OBTENER_INSTRUCCION:
 			buscar_instruccion(socket_cliente);
@@ -105,7 +110,9 @@ void* atender_cpu(void* socket){
 		case ACTUALIZAR_CONTEXTO:
 			actualizar_contexto(socket_cliente);
 			break;
-
+		case -1:
+			log_error(memory_logger, "el cliente se desconecto. Terminando servidor");
+			break;
 		default:
 			log_warning(memory_logger, "Operacion desconocida para CPU");
 			break;
@@ -152,17 +159,21 @@ void obtener_contexto(int socket_cliente){
 
 	int* pid = list_get(datos,0);
 
-	list_destroy_and_destroy_elements(datos, free);
-
 	t_proceso* proceso = buscar_proceso(*pid);
 
-	t_paquete* paquete = crear_paquete(OBTENER_CONTEXTO);
+
+/*	t_paquete* paquete = crear_paquete(OBTENER_CONTEXTO);
 	agregar_a_paquete(paquete,&proceso->contexto,sizeof(t_contextoEjecucion));
 	enviar_paquete(paquete, socket_cliente);
 	eliminar_paquete(paquete);
+*/
+	
+	
+	list_destroy_and_destroy_elements(datos, free);
 
-	//log_info(memory_logger, "## PID: %d - Contexto enviado", pid);
+	enviar_contexto(proceso->contexto, socket_cliente);
 
+	log_info(memory_logger, "## PID: %d - Contexto enviado", *pid);
 }
 
 void actualizar_contexto(int socket_cliente){
@@ -234,7 +245,6 @@ void* atender_scheduler(void* socket){
 	while(1){
 		
 		int cod_op = recibir_operacion(socket_scheduler);
-		printf("%d",cod_op);
 
 		switch (cod_op) {
 			case CREAR_PROCESO:
@@ -257,7 +267,7 @@ void* atender_scheduler(void* socket){
 			    list_add(lista_procesos,nuevo_proceso);
 			    pthread_mutex_unlock(&mutex_procesos);
 
-			    //log_info(memory_logger,"## PID: %d - Proceso creado", *pid);
+			    log_info(memory_logger,"## PID: %d - Proceso creado", *pid);
 
 			    list_destroy_and_destroy_elements(datos,free);
 
@@ -266,15 +276,17 @@ void* atender_scheduler(void* socket){
 				break;
 			case ELIMINAR_SEGMENTO:
 				break;
-
+			case -1:
+				log_error(memory_logger, "el cliente se desconecto. Terminando servidor");
+				break;
 			default:
-				//log_warning(memory_logger, "Operacion desconocida para CPU");
+				log_warning(memory_logger, "Operacion desconocida para scheduler");
 				break;
 		}
 	}
 
-	//log_warning(memory_logger, "CPU desconectada");
-	//liberar_conexion(socket_cliente); 
+	
+	liberar_conexion(socket_scheduler); 
 
 }
 

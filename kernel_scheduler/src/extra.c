@@ -5,14 +5,19 @@ void* atender_cpu(void* cpu_a_atender) {
 
     while (1) {
         op_code cod_op = recibir_operacion(cpu->socket_cpu);
-
+        printf("llego: %d",cod_op);
         if (cod_op == -1) {
             log_warning(scheduler_logger, "CPU desconectada (socket %d)", cpu->socket_cpu);
+
             pthread_mutex_lock(&mutex_cpus);
-                cpu->estado_ocupacion = 0;
-                cpu->pid_ejecutandose = -1;
+                int socket_a_remover = cpu->socket_cpu;
+                bool misma_cpu(void* elem) {
+                    return ((t_cpu*)elem)->socket_cpu == socket_a_remover;
+                }
+                list_remove_by_condition(lista_cpus, misma_cpu);
+                free(cpu);  
             pthread_mutex_unlock(&mutex_cpus);
-            sem_post(&sem_cpu_libre);
+
             break;
         }
 

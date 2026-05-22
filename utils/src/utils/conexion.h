@@ -10,6 +10,7 @@
 #include<commons/collections/list.h>
 #include<string.h>
 #include<assert.h>
+#include <pthread.h>
 
 typedef enum
 {
@@ -91,8 +92,9 @@ int esperar_cliente(int,t_log *,char*);
 t_list* recibir_paquete(int);
 void recibir_mensaje(int,t_log *);
 int recibir_operacion(int);
-
+void enviar_id(int,int);
 int recibir_id(int);
 char* recibir_string(int);
 int recibir_int(int);
+
 #endif /* CONEXION_H_ */

@@ -29,7 +29,6 @@ int main(int argc, char* argv[]) {
 	
 	crear_proceso(argv[2],0); //PROCESO INICIAL
 
-	//enviar_mensaje(MENSAJE,"hola soy el kernel scheduler",conexion_memory);
 
 //  PARTE SERVIDOR 
 //  Cliente CPU y IO
@@ -59,8 +58,6 @@ int main(int argc, char* argv[]) {
 
 void *atender_cliente(void* socket){
 	int socket_cliente = *(int*) socket;
-
-	free(socket);
 
 	int cod_op_handshake = recibir_operacion(socket_cliente);
 

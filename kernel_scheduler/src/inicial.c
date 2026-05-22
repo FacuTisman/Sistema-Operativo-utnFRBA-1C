@@ -8,7 +8,6 @@ int server_kernel_scheduler;
 pthread_mutex_t lock_contador= PTHREAD_MUTEX_INITIALIZER;
 int contador=-1;
 int conexion_memory=-1;
-
 char* ip_memory;
 char* puerto_escucha;
 char* archivo_config;
@@ -30,12 +29,13 @@ void crear_proceso(char* path, int prioridad){
     queue_push(cola_new, proceso);
     pthread_mutex_unlock(&mutex_new);
 
-    sem_post(&sem_hay_proceso_en_new);
+
+
 //supongo que crea paquete para darle a kernel_memory(pag 15 "Creacion de proceso")
     enviar_pid_y_path(proceso->pid, proceso->path_instrucciones); 
-    
-   
+//puede que haya que poner semaforo para enviar pid y path
 
+    sem_post(&sem_hay_proceso_en_new);
     
     
 }

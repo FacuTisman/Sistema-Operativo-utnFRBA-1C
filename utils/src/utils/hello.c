@@ -86,34 +86,42 @@ void enviar_contexto(t_contextoEjecucion* contexto, int socket_a_enviar){
 	agregar_a_paquete(contexto_proceso,&contexto->PC,sizeof(uint32_t));
 	agregar_a_paquete(contexto_proceso,&contexto->pid,sizeof(int));
 	agregar_a_paquete(contexto_proceso,&contexto->registros, sizeof(t_registrosCpu));
-	agregar_a_paquete(contexto_proceso,&contexto->tabla_segmentos,sizeof(t_list)); //puede fallar
 
-	enviar_paquete(contexto_proceso,socket_a_enviar);
-
-	eliminar_paquete(contexto_proceso);
+	int cant = list_size(contexto->tabla_segmentos);
+    agregar_a_paquete(contexto_proceso, &cant, sizeof(int));
+    
+    // Después cada segmento
+    for (int i = 0; i < cant; i++) {
+        t_segmento* seg = list_get(contexto->tabla_segmentos, i);
+        agregar_a_paquete(contexto_proceso, seg, sizeof(t_segmento));
+    }
+    
+    enviar_paquete(contexto_proceso, socket_a_enviar);
+    eliminar_paquete(contexto_proceso);
 }
 
-t_contextoEjecucion* recibir_contexto(int socket_recibir){
-	t_contextoEjecucion* contexto_recibido=malloc(sizeof(t_contextoEjecucion));
+t_contextoEjecucion* recibir_contexto(int socket_recibir) {
+    t_contextoEjecucion* contexto = malloc(sizeof(t_contextoEjecucion));
+    t_list* elementos = recibir_paquete(socket_recibir);
 
-	t_list* elementos= recibir_paquete(socket_recibir);
+    uint32_t* pc        = list_get(elementos, 0);
+    int*      pid       = list_get(elementos, 1);
+    t_registrosCpu* reg = list_get(elementos, 2);
+    int*      cant      = list_get(elementos, 3);
 
-	u_int32_t* pc= list_get(elementos,0);
-	int* pid = list_get(elementos,1);
-	t_registrosCpu* registros_cpu =  list_get(elementos,2);
-	t_list* segmentos = list_get(elementos,3);
+    contexto->PC        = *pc;
+    contexto->pid       = *pid;
+    contexto->registros = *reg;
+    int n_segmentos     = *cant;  // copiar el valor antes de free
 
-	contexto_recibido->PC=*pc;
-	contexto_recibido->pid= *pid;
-	contexto_recibido->registros=*registros_cpu;
-	contexto_recibido->tabla_segmentos= segmentos;
+    contexto->tabla_segmentos = list_create();
+    for (int i = 0; i < n_segmentos; i++) {
+        t_segmento* seg_original = list_get(elementos, 4 + i);
+        t_segmento* seg_copia    = malloc(sizeof(t_segmento));
+        *seg_copia = *seg_original;
+        list_add(contexto->tabla_segmentos, seg_copia);
+    }
 
-	free(pc);
-	free(pid);
-	free(registros_cpu);
-	free(segmentos);
-
-	list_destroy(elementos);
-
-	return contexto_recibido;
+    list_destroy_and_destroy_elements(elementos, free);  
+    return contexto;
 }

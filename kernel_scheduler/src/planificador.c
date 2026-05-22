@@ -159,7 +159,7 @@ void inicializar_planificadores(void){
 
 void iniciar_planificador_LP(){
     pthread_t hilo_largo_plazo;
-	pthread_create(&hilo_largo_plazo, NULL,(void *) planificador_largo_plazo, NULL);
+	pthread_create(&hilo_largo_plazo, NULL, planificador_largo_plazo, NULL);
 	pthread_detach(hilo_largo_plazo);  
 }
 
@@ -223,7 +223,7 @@ void cambiar_estado(t_pcb *proceso, t_estado nuevo_estado)
             pthread_mutex_t* mutex= obtener_mutex(nuevo_estado);
                 pthread_mutex_lock(mutex);
                     queue_push(cola_destino, proceso);
-                pthread_mutex_lock(mutex);
+                pthread_mutex_unlock(mutex);
         }
         else {
             pthread_mutex_lock(&mutex_running);
@@ -238,7 +238,7 @@ void cambiar_estado(t_pcb *proceso, t_estado nuevo_estado)
 
             pthread_mutex_lock(mutex);
                 queue_push(cola_destino, proceso);
-            pthread_mutex_lock(mutex);
+            pthread_mutex_unlock(mutex);
         } else{
             perror("No se encontro cola del estado");
         }
@@ -294,6 +294,7 @@ t_pcb* seleccionar_proceso_cmn(){
 
 void* planificador_largo_plazo() {
     while (1) {
+        
         // Espera hasta que haya un proceso en la cola de new
         sem_wait(&sem_hay_proceso_en_new);
 
@@ -307,9 +308,7 @@ void* planificador_largo_plazo() {
 
 
         // NEW → READY 
-        pthread_mutex_lock(&mutex_ready);
-            cambiar_estado(proceso, READY);
-        pthread_mutex_unlock(&mutex_ready);
+        cambiar_estado(proceso, READY);
 
         // Avisamos al corto plazo que hay algo nuevo en READY
         sem_post(&sem_hay_proceso_en_ready);
@@ -343,9 +342,10 @@ void* manejar_quantum(void* arg) {
 
 void* planificador_corto_plazo() {
     while (1) {
-        
+
         sem_wait(&sem_hay_proceso_en_ready);
         sem_wait(&sem_cpu_libre);
+
 
      
         pthread_mutex_lock(&mutex_ready);
@@ -368,6 +368,8 @@ void* planificador_corto_plazo() {
         cambiar_estado(proceso, RUNNING);
         cpu->estado_ocupacion = 1; 
         cpu->pid_ejecutandose = proceso->pid;
+
+
 
         // Enviamos el PID a la CPU por su socket
         send(cpu->socket_cpu, &proceso->pid, sizeof(int), 0); 

@@ -11,7 +11,6 @@ extern t_config* scheduler_config;
 extern int server_kernel_scheduler;
 extern int contador;
 extern pthread_mutex_t lock_contador;
-
 extern int conexion_memory;
 extern char* ip_memory;
 extern char* puerto_escucha;
