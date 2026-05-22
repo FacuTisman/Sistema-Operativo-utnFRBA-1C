@@ -11,7 +11,7 @@ int main(int argc, char* argv[]) {
 	
 	incializar_logs();
 	incializar_config();
-    lista_procesos=list_create(); //???
+    lista_procesos=list_create(); 
 
 	//Iniciar Conexion de servidor
 	server_kernel_memory = iniciar_servidor(memory_logger,PUERTO_ESCUCHA,"Kernel conectado");
@@ -97,7 +97,6 @@ void* atender_cpu(void* socket){
 
 	while(1){
 		int cod_op = recibir_operacion(socket_cliente);
-		printf("me llego: %d", cod_op);
 		switch (cod_op) {
 		case OBTENER_INSTRUCCION:
 			buscar_instruccion(socket_cliente);
@@ -111,7 +110,9 @@ void* atender_cpu(void* socket){
 			actualizar_contexto(socket_cliente);
 			break;
 		case -1:
+			
 			log_error(memory_logger, "el cliente se desconecto. Terminando servidor");
+			exit(EXIT_FAILURE);
 			break;
 		default:
 			log_warning(memory_logger, "Operacion desconocida para CPU");
@@ -132,7 +133,7 @@ void buscar_instruccion(int socket_cliente){
 	int* pc = list_get(datos, 0);
 	int* pid = list_get(datos, 1);
 			
-	list_destroy_and_destroy_elements(datos,free);
+
 
 	t_proceso* proceso = buscar_proceso(*pid);
 
@@ -149,6 +150,7 @@ void buscar_instruccion(int socket_cliente){
 	eliminar_paquete(paquete);
 
 	free(instruccion);
+	list_destroy_and_destroy_elements(datos,free);
 
 }
 
@@ -162,18 +164,16 @@ void obtener_contexto(int socket_cliente){
 	t_proceso* proceso = buscar_proceso(*pid);
 
 
-/*	t_paquete* paquete = crear_paquete(OBTENER_CONTEXTO);
-	agregar_a_paquete(paquete,&proceso->contexto,sizeof(t_contextoEjecucion));
-	enviar_paquete(paquete, socket_cliente);
-	eliminar_paquete(paquete);
-*/
+
 	
 	
-	list_destroy_and_destroy_elements(datos, free);
+	
 
 	enviar_contexto(proceso->contexto, socket_cliente);
 
+
 	log_info(memory_logger, "## PID: %d - Contexto enviado", *pid);
+	list_destroy_and_destroy_elements(datos, free);
 }
 
 void actualizar_contexto(int socket_cliente){
@@ -217,7 +217,7 @@ char* obtener_instruccion(char* path, int numero_linea){
 	fclose(archivo);
 	free(linea);
 
-	return "exit";
+	return strdup("exit");;
 }
 
 
@@ -231,6 +231,11 @@ t_proceso* buscar_proceso(int pid_buscado){
 	//pthread_mutex_lock(&mutex_proceso); se utiliza semaforos?
 		t_proceso* resultado = list_find(lista_procesos, el_proceso);
 	//pthread_mutex_unlock(&mutex_proceso);
+
+	if(resultado==NULL){
+		log_error(memory_logger, "NO ENCONTRE PROCESO con PID %d", pid_buscado);
+    	return NULL;	
+	}
 
 	return resultado;
 
@@ -278,6 +283,7 @@ void* atender_scheduler(void* socket){
 				break;
 			case -1:
 				log_error(memory_logger, "el cliente se desconecto. Terminando servidor");
+				exit(EXIT_FAILURE);
 				break;
 			default:
 				log_warning(memory_logger, "Operacion desconocida para scheduler");
