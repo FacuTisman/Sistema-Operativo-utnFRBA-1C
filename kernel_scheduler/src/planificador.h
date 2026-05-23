@@ -45,13 +45,14 @@ void* hilo_atender_io(void* arg);
 
 void iniciar_planificador_CP(void);
 void* planificador_corto_plazo();
-t_pcb* seleccionar_algoritmo(char* algoritmo);
+t_pcb* seleccionar_proceso(char* algoritmo);
 t_cpu* obtener_cpu_libre(void);
 void cambiar_estado(t_pcb*, t_estado);
 t_queue* obtener_cola_destino(t_estado);
 char* nombre_estado(t_estado);
 void* planificador_largo_plazo();
 void inicializar_planificadores(void);
+void* manejar_quantum(void* socket);
 t_pcb* seleccionar_proceso_cmn(); //falta uno que eliga la cola
 
 

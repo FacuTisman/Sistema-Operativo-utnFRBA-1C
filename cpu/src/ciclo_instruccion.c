@@ -37,7 +37,7 @@ void actualizarContexto(t_contextoEjecucion* contexto, int socket_memory){
         agregar_a_paquete(contexto_proceso, seg, sizeof(t_segmento));
     }
     
-    enviar_paquete(contexto_proceso, socket_a_enviar);
+    enviar_paquete(contexto_proceso, socket_memory);
     eliminar_paquete(contexto_proceso);
 }
 
@@ -78,7 +78,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
     char* operacion = partes[0];
 
     bool pc_modificado = false;
-    bool seguir_ejecutando = true;
+    seguir_ejecutando = true;
 
     t_instruccion_cpu tipo = obtener_tipo_instruccion(operacion);
 

@@ -183,8 +183,6 @@ void actualizar_contexto(int socket_cliente){
 
 	memcpy(proceso1->contexto,contexto_nuevo,sizeof(t_contextoEjecucion));
 
-	list_destroy_and_destroy_elements(datos1,free);
-
 	log_info(memory_logger,"## PID: %d - Contexto actualizado", contexto_nuevo->pid);
 
 }

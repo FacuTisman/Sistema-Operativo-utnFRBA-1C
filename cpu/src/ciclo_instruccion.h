@@ -34,7 +34,7 @@ typedef enum {
 
 
 extern t_log* logger_cpu;
-
+extern bool seguir_ejecutando;
 
 void actualizarContexto(t_contextoEjecucion* contexto, int socket);
 
@@ -50,5 +50,7 @@ int check_interrupt(int socket);
 void finalizar_cpu(void);
 void enviar_a_scheduler(int pid, op_code, int socket);
 t_instruccion_cpu obtener_tipo_instruccion(char* operacion);
+uint32_t obtener_registro(t_contextoEjecucion* contexto, const char* registro);
+void asignar_registro(t_contextoEjecucion* contexto, const char* registro, uint32_t valor);
 void mandar_syscall(int socket, t_paquete*);
-void finalizar_syscall(t_contextoEjecucion*, bool*, bool*)
+void finalizar_syscall(t_contextoEjecucion*, bool*, bool*);

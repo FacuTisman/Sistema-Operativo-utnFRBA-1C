@@ -97,16 +97,6 @@ void* atender_cpu(void* cpu_a_atender) {
                 sem_post(&sem_hay_proceso_en_ready);
                 break;
             }
-            case -1:
-                log_info(scheduler_logger, "CPU desconectada (socket %d)", cpu->socket_cpu);
-                pthread_mutex_lock(&mutex_cpus);
-                int socket_a_remover = cpu->socket_cpu;
-                bool misma_cpu(void* elem) {
-                    return ((t_cpu*)elem)->socket_cpu == socket_a_remover;
-                }
-                list_remove_by_condition(lista_cpus, misma_cpu);
-                free(cpu);  
-            pthread_mutex_unlock(&mutex_cpus);
 
             default:
                 log_warning(scheduler_logger, "Operación desconocida recibida de CPU: %d", cod_op);

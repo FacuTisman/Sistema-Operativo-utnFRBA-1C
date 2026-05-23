@@ -34,9 +34,9 @@ pthread_mutex_t mutex_lista_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 
 t_mutex_simulado* buscar_mutex (char* nombre){
-    bool mismo_nombre(*void mutex){
-        return strcmp((((t_mutex_simulado*) mutex) -> nombre), nombre)
-    }
+bool mismo_nombre(void* mutex){
+    return strcmp((((t_mutex_simulado*) mutex) -> nombre), nombre);
+}
     return list_find(lista_mutex, mismo_nombre); //devuelve el elemento de la lista si coincide, sino NULL
 }
 
@@ -44,7 +44,7 @@ void syscall_mutex_create(char* nombre) {
 
     pthread_mutex_lock(&mutex_lista_mutex); // puede pasar que 2 hilos vengan al mismo tiempo y creen ambos el mutex si el lock no engloba todo
 
-    bool ya_existe = buscar_mutex(nombre) != NULL
+    bool ya_existe = buscar_mutex(nombre) != NULL;
 
     if (!ya_existe) {
         t_mutex_simulado* nuevo = malloc(sizeof(t_mutex_simulado));
@@ -338,7 +338,7 @@ t_queue *obtener_cola_destino(t_estado estado)
 }
 
 
-t_pcb *seleccionar_proceso(char* algoritmo) 
+t_pcb* seleccionar_proceso(char* algoritmo) 
 {
 
     if(strcmp(algoritmo, "FIFO") == 0 || strcmp(algoritmo, "RR") == 0){
@@ -387,7 +387,7 @@ void manejar_io(t_pcb* proceso, char* tipo_io, int param) {
         //si no hay, lo ignoro
         remover_proceso_running(proceso);
         cambiar_estado(proceso,READY);
-        sem_post(&sem_hay_proceso_en_ready;)
+        sem_post(&sem_hay_proceso_en_ready);
 
         return; 
     }
