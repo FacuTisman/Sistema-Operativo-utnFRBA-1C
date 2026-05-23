@@ -47,7 +47,7 @@ int main(int argc, char* argv[]) {
 
         t_contextoEjecucion* contexto= solicitar_contexto(conexion_memory, pid);
  
-        ejecutar_ciclo_instruccion(contexto, conexion_memory,conexion_scheduler);
+        ejecutar_ciclo_instruccion(contexto,pid, conexion_memory,conexion_scheduler);
     }
     return 0;
 }

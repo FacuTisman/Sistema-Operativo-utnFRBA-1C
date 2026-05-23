@@ -6,7 +6,7 @@ t_list *lista_running = NULL;
 t_queue *cola_blocked = NULL;
 t_queue *cola_blocked_susp = NULL;
 t_queue *cola_ready_susp = NULL;
-
+ 
 
 sem_t sem_hay_proceso_en_new;
 sem_t sem_cpu_libre;
@@ -32,27 +32,19 @@ pthread_mutex_t mutex_running = PTHREAD_MUTEX_INITIALIZER;
 
 pthread_mutex_t mutex_lista_mutex = PTHREAD_MUTEX_INITIALIZER;
 
-//mal
-bool comparar_nombre_mutex(){
-    return true;
-}
 
 t_mutex_simulado* buscar_mutex (char* nombre){
-    t_mutex_simulado* nuevo = malloc(sizeof(t_mutex_simulado));
-        nuevo->nombre        = nombre;
-        nuevo->tomado        = 0;
-        nuevo->proceso_dueño = NULL;
-        nuevo->cola_espera   = queue_create();
-        list_add(lista_mutex, nuevo);
-    return nuevo;
+    bool mismo_nombre(*void mutex){
+        return strcmp((((t_mutex_simulado*) mutex) -> nombre), nombre)
+    }
+    return list_find(lista_mutex, mismo_nombre); //devuelve el elemento de la lista si coincide, sino NULL
 }
 
 void syscall_mutex_create(char* nombre) {
-    pthread_mutex_lock(&mutex_lista_mutex);
 
-    // Verificar que no exista ya uno con ese nombre
-    // (list_any_satisfy recorre la lista buscando condición verdadera)
-    bool ya_existe = list_any_satisfy(lista_mutex, (void*) comparar_nombre_mutex);
+    pthread_mutex_lock(&mutex_lista_mutex); // puede pasar que 2 hilos vengan al mismo tiempo y creen ambos el mutex si el lock no engloba todo
+
+    bool ya_existe = buscar_mutex(nombre) != NULL
 
     if (!ya_existe) {
         t_mutex_simulado* nuevo = malloc(sizeof(t_mutex_simulado));
@@ -103,7 +95,7 @@ void syscall_mutex_unlock(t_pcb* proceso, char* nombre) {
 
     if (mutex == NULL || mutex->proceso_dueño != proceso) {
         log_error(scheduler_logger, "(%d) intentó unlockear mutex que no le pertenece: %s",
-                  proceso->pid, nombre);
+                    proceso->pid, nombre);
         return;
     }
 
@@ -160,10 +152,92 @@ void iniciar_planificador_LP(){ // lanzamos el hilo
 	pthread_detach(hilo_largo_plazo);  
 }
 
+void* planificador_largo_plazo() {
+    while (1) {
+        
+        // Espera hasta que haya un proceso en la cola de new
+        sem_wait(&sem_hay_proceso_en_new);
+
+        pthread_mutex_lock(&mutex_new); // busca el proceso y bloquea que no entre otro proceso
+            t_pcb* proceso = queue_pop(cola_new); //region critica
+        pthread_mutex_unlock(&mutex_new); // desbloquea
+        
+
+        if (proceso == NULL )   // por las dudas
+            continue;
+
+
+        // NEW → READY 
+        cambiar_estado(proceso, READY);
+
+        // Avisamos al corto plazo que hay algo nuevo en READY
+        sem_post(&sem_hay_proceso_en_ready);
+    }
+    return NULL;
+}
+
 void iniciar_planificador_CP(void) {
     pthread_t hilo_corto_plazo;
     pthread_create(&hilo_corto_plazo, NULL, planificador_corto_plazo, NULL);
     pthread_detach(hilo_corto_plazo);
+}
+
+void* planificador_corto_plazo() {
+    while (1) {
+
+        sem_wait(&sem_hay_proceso_en_ready);
+        sem_wait(&sem_cpu_libre);
+
+        pthread_mutex_lock(&mutex_ready);
+            t_pcb* proceso = seleccionar_proceso(algoritmo_actual);
+        pthread_mutex_unlock(&mutex_ready);
+
+        if (proceso == NULL) {
+            // No debería pasar si los semáforos están bien, pero por las dudas
+            log_error(scheduler_logger,"HUBO UN ERROR Y NO SE PUDO SELECCIONAR UN PROCESO");
+            sem_post(&sem_cpu_libre);
+            continue;
+        }
+
+        // Buscar CPU libre
+        pthread_mutex_lock(&mutex_cpus);
+            t_cpu* cpu = obtener_cpu_libre();
+        pthread_mutex_unlock(&mutex_cpus);
+
+        // Mandar proceso a la CPU
+        cambiar_estado(proceso, RUNNING);
+        cpu->estado_ocupacion = 1; 
+        cpu->pid_ejecutandose = proceso->pid;
+
+
+
+        // Enviamos el PID a la CPU por su socket
+        send(cpu->socket_cpu, &proceso->pid, sizeof(int), 0); 
+
+        // Si es RR, lanzamos el timer del quantum en un hilo aparte
+        if(strcmp(algoritmo_actual, "RR") == 0){
+            int* socket_cpu_ptr = malloc(sizeof(int));
+            *socket_cpu_ptr = cpu->socket_cpu;
+            pthread_t hilo_quantum;
+            pthread_create(&hilo_quantum, NULL, manejar_quantum, socket_cpu_ptr);
+            pthread_detach(hilo_quantum);
+            
+        }
+    }
+    return NULL;
+}
+
+void* manejar_quantum(void* arg) {
+    int socket_cpu = *(int*)arg;
+    free(arg);
+
+    usleep(quantum_ms*1000);
+    
+    // Mandar interrupción a la CPU (código de operación que ella entienda)
+    op_code interrupcion = FIN_QUANTUM;   
+    send(socket_cpu, &interrupcion, sizeof(int), 0);
+
+    return NULL;
 }
 
 char* nombre_estado(t_estado estado) {
@@ -288,31 +362,6 @@ t_pcb* seleccionar_proceso_cmn(){
 }
 
 
-
-void* planificador_largo_plazo() {
-    while (1) {
-        
-        // Espera hasta que haya un proceso en la cola de new
-        sem_wait(&sem_hay_proceso_en_new);
-
-        pthread_mutex_lock(&mutex_new); // busca el proceso y bloquea que no entre otro proceso
-            t_pcb* proceso = queue_pop(cola_new); //region critica
-        pthread_mutex_unlock(&mutex_new); // desbloquea
-        
-
-        if (proceso == NULL )   // por las dudas
-            continue;
-
-
-        // NEW → READY 
-        cambiar_estado(proceso, READY);
-
-        // Avisamos al corto plazo que hay algo nuevo en READY
-        sem_post(&sem_hay_proceso_en_ready);
-    }
-    return NULL;
-}
-
 t_cpu* obtener_cpu_libre(){	
 	bool encontrar_cpu_libre(void* cpu){
 		t_cpu* cpu_libre = (t_cpu*) cpu;
@@ -320,68 +369,6 @@ t_cpu* obtener_cpu_libre(){
 	}
 
 	return list_find(lista_cpus, encontrar_cpu_libre);
-}
-
-
-void* manejar_quantum(void* arg) {
-    int socket_cpu = *(int*)arg;
-    free(arg);
-
-    usleep(quantum_ms*1000);
-    
-    // Mandar interrupción a la CPU (código de operación que ella entienda)
-    op_code interrupcion = FIN_QUANTUM;   
-    send(socket_cpu, &interrupcion, sizeof(int), 0);
-
-    return NULL;
-}
-
-
-void* planificador_corto_plazo() {
-    while (1) {
-
-        sem_wait(&sem_hay_proceso_en_ready);
-        sem_wait(&sem_cpu_libre);
-
-
-     
-        pthread_mutex_lock(&mutex_ready);
-            t_pcb* proceso = seleccionar_proceso(algoritmo_actual);
-        pthread_mutex_unlock(&mutex_ready);
-
-        if (proceso == NULL) {
-            // No debería pasar si los semáforos están bien, pero por las dudas
-            log_error(scheduler_logger,"HUBO UN ERROR Y NO SE PUDO SELECCIONAR UN PROCESO");
-            sem_post(&sem_cpu_libre);
-            continue;
-        }
-
-        // Buscar CPU libre
-        pthread_mutex_lock(&mutex_cpus);
-            t_cpu* cpu = obtener_cpu_libre();
-        pthread_mutex_unlock(&mutex_cpus);
-
-        // Mandar proceso a la CPU
-        cambiar_estado(proceso, RUNNING);
-        cpu->estado_ocupacion = 1; 
-        cpu->pid_ejecutandose = proceso->pid;
-
-
-
-        // Enviamos el PID a la CPU por su socket
-        send(cpu->socket_cpu, &proceso->pid, sizeof(int), 0); 
-
-        // Si es RR, lanzamos el timer del quantum en un hilo aparte
-        if(strcmp(algoritmo_actual, "RR") == 0){
-            int* socket_cpu_ptr = malloc(sizeof(int));
-            *socket_cpu_ptr = cpu->socket_cpu;
-            pthread_t hilo_quantum;
-            pthread_create(&hilo_quantum, NULL, manejar_quantum, socket_cpu_ptr);
-            pthread_detach(hilo_quantum);
-            
-        }
-    }
-    return NULL;
 }
 
 void manejar_io(t_pcb* proceso, char* tipo_io, int param) {
@@ -393,13 +380,16 @@ void manejar_io(t_pcb* proceso, char* tipo_io, int param) {
 	}
 
     pthread_mutex_lock(&mutex_ios);
-        t_io* io = list_find(lista_ios, buscar_io_por_tipo); // ver abajo
+        t_io* io = list_find(lista_ios, buscar_io_por_tipo); 
     pthread_mutex_unlock(&mutex_ios);
 
     if (io == NULL) {
         //si no hay, lo ignoro
         remover_proceso_running(proceso);
         cambiar_estado(proceso,READY);
+        sem_post(&sem_hay_proceso_en_ready;)
+
+        return; 
     }
 
     // 2. Proceso pasa a BLOCKED

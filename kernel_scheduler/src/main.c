@@ -1,7 +1,7 @@
 #include "inicial.h"
 #include "planificador.h"
 #include "extra.h"
-
+ 
 int main(int argc, char* argv[]) {
 
 	if(argc < 2){

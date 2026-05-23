@@ -17,7 +17,7 @@ char* puerto_kernel_memory;
 void crear_proceso(char* path, int prioridad){
     t_pcb* proceso= malloc(sizeof(t_pcb));
     proceso->pid= asignar_pid();
-    proceso->path_instrucciones=strdup(path);
+    proceso->path_instrucciones=strdup(path); //direccion archivo pseudocodigo
     proceso->prioridad=prioridad; //la syscall INIT_PROC tiene la prio 
     proceso->socket_cpu= -1; //todavia no esta conectado
     proceso->estado=NEW;

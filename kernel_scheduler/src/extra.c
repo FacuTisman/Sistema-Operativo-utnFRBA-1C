@@ -5,7 +5,7 @@ void* atender_cpu(void* cpu_a_atender) {
 
     while (1) {
         op_code cod_op = recibir_operacion(cpu->socket_cpu);
-        printf("llego: %d",cod_op);
+        
         if (cod_op == -1) {
             log_warning(scheduler_logger, "CPU desconectada (socket %d)", cpu->socket_cpu);
 

@@ -70,7 +70,7 @@ void iniciar_planificador_CP();
     typedef struct {
         char*    nombre;          // "mutex_archivo", "mutex_1", etc.
         int      tomado;          // 0 = libre, 1 = tomado
-        t_pcb*   proceso_dueño;   // quién lo tiene tomado ahora
+        t_pcb*   proceso_dueño;   // quién lo tiene tomado ahora (herencia de prioridades)
         t_queue* cola_espera;     // procesos bloqueados esperando este mutex
     } t_mutex_simulado;
 

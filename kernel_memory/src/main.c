@@ -177,11 +177,8 @@ void obtener_contexto(int socket_cliente){
 }
 
 void actualizar_contexto(int socket_cliente){
-
-	t_list* datos1 = recibir_paquete(socket_cliente);
-
-	t_contextoEjecucion* contexto_nuevo= list_get(datos1,0);
-
+	t_contextoEjecucion* contexto_nuevo= recibir_contexto(socket_cliente);
+	
 	t_proceso* proceso1 = buscar_proceso(contexto_nuevo->pid);
 
 	memcpy(proceso1->contexto,contexto_nuevo,sizeof(t_contextoEjecucion));

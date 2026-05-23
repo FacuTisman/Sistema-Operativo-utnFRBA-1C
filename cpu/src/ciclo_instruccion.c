@@ -22,10 +22,23 @@ t_contextoEjecucion* solicitar_contexto(int socket_memory, int pid){
 }
 
 void actualizarContexto(t_contextoEjecucion* contexto, int socket_memory){
-    t_paquete* contexto_actualizado= crear_paquete(ACTUALIZAR_CONTEXTO);
-    agregar_a_paquete(contexto_actualizado, contexto,sizeof(t_contextoEjecucion));
-    enviar_paquete(contexto_actualizado, socket_memory);
-    eliminar_paquete(contexto_actualizado);
+    //hay que ver, hay repeticion de logica con el de hello.c
+    t_paquete* contexto_proceso = crear_paquete(ACTUALIZAR_CONTEXTO);
+	agregar_a_paquete(contexto_proceso,&contexto->PC,sizeof(uint32_t));
+	agregar_a_paquete(contexto_proceso,&contexto->pid,sizeof(int));
+	agregar_a_paquete(contexto_proceso,&contexto->registros, sizeof(t_registrosCpu));
+
+	int cant = list_size(contexto->tabla_segmentos);
+    agregar_a_paquete(contexto_proceso, &cant, sizeof(int));
+    
+    // Después cada segmento
+    for (int i = 0; i < cant; i++) {
+        t_segmento* seg = list_get(contexto->tabla_segmentos, i);
+        agregar_a_paquete(contexto_proceso, seg, sizeof(t_segmento));
+    }
+    
+    enviar_paquete(contexto_proceso, socket_a_enviar);
+    eliminar_paquete(contexto_proceso);
 }
 
 int check_interrupt(int socket_sc) {
@@ -59,42 +72,38 @@ char* fetch(t_contextoEjecucion* contexto, int socket_memory){
     return instruccion_recibida;
 }
 
-void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion){
+void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, int socket_memory, int socket_scheduler) {
 
     char** partes = string_split(instruccion, " ");
     char* operacion = partes[0];
 
     bool pc_modificado = false;
+    bool seguir_ejecutando = true;
 
     t_instruccion_cpu tipo = obtener_tipo_instruccion(operacion);
 
-    log_info(logger_cpu, "## PID: %d - Ejecutando %s",contexto->pid,instruccion);
+    log_info(logger_cpu, "## PID: %d - Ejecutando <%s> - ", contexto->pid, instruccion);
 
-
-    switch(tipo){
+    switch(tipo) {
 
         case NOOP:
             // No hace nada. Al final se incrementa PC.
             break;
 
-        case SET: 
-
+        case SET: {
             char* reg = partes[1];
             uint32_t valor = atoi(partes[2]);
 
-            if (strcmp(reg, "PC") == 0)
-            {
+            if (strcmp(reg, "PC") == 0) {
                 contexto->PC = valor;
                 pc_modificado = true;
             } else {
-            
-
-            asignar_registro(contexto, reg, valor);
+                asignar_registro(contexto, reg, valor);
             }
-            
             break;
+        }
         
-        case SUM: 
+        case SUM: {
             char* reg_destino = partes[1];
             char* reg_origen = partes[2];
             
@@ -103,8 +112,9 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion){
 
             asignar_registro(contexto, reg_destino, valor_destino + valor_origen);
             break;
+        }
 
-        case SUB:
+        case SUB: {
             char* reg_destino_sub = partes[1];
             char* reg_origen_sub = partes[2];
 
@@ -113,11 +123,10 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion){
 
             asignar_registro(contexto, reg_destino_sub, valor_destino_sub - valor_origen_sub);
             break;
+        }
 
-        case JNZ:
-
+        case JNZ: {
             char* reg_jnz = partes[1];
-
             uint32_t nuevo_pc = atoi(partes[2]);
             uint32_t valor_jnz = obtener_registro(contexto, reg_jnz);
 
@@ -126,6 +135,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion){
                 pc_modificado = true;
             }
             break;
+        }
 
         case COPY_MEM:
             break;
@@ -136,40 +146,124 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion){
         case MOV_OUT:
             break;
         
-        case MUTEX_CREATE:
-            break;
+        case MUTEX_CREATE: {
+            op_code cod_op = SYSCALL_MUTEX_CREATE;
+            char* nombre_mutex = partes[1];
+            t_paquete* paquete = crear_paquete(cod_op); 
+            
+            agregar_a_paquete(paquete, nombre_mutex, strlen(nombre_mutex) + 1);
 
-        case MUTEX_LOCK:
+            mandar_syscall(socket_scheduler, paquete);
+            finalizar_syscall(contexto, &pc_modificado, &seguir_ejecutando);
             break;
+        }
 
-        case MUTEX_UNLOCK:
+        case MUTEX_LOCK: {
+            op_code cod_op = SYSCALL_MUTEX_LOCK;
+            char* nombre_mutex = partes[1];
+            t_paquete* paquete = crear_paquete(cod_op); 
+            
+            agregar_a_paquete(paquete, nombre_mutex, strlen(nombre_mutex) + 1);
+
+            mandar_syscall(socket_scheduler, paquete);
+            finalizar_syscall(contexto, &pc_modificado, &seguir_ejecutando);
             break;
+        }
+
+        case MUTEX_UNLOCK: {
+            op_code cod_op = SYSCALL_MUTEX_UNLOCK;
+            char* nombre_mutex = partes[1];
+            t_paquete* paquete = crear_paquete(cod_op); 
+            
+            agregar_a_paquete(paquete, nombre_mutex, strlen(nombre_mutex) + 1);
+
+            mandar_syscall(socket_scheduler, paquete);
+            finalizar_syscall(contexto, &pc_modificado, &seguir_ejecutando);
+            break;
+        }
 
         case MEM_ALLOC:
             break;
 
-        case SLEEP:
-            break;
+        case SLEEP: {
+            op_code cod_op = SYSCALL_IO_SLEEP;
+            int tiempo_ms = atoi(partes[1]);
+            t_paquete* paquete = crear_paquete(cod_op); 
+            
+            agregar_a_paquete(paquete, &tiempo_ms, sizeof(int));
 
-        case STDOUT:
+            mandar_syscall(socket_scheduler, paquete);
+            finalizar_syscall(contexto, &pc_modificado, &seguir_ejecutando);
             break;
-        case STDIN:
+        }
+
+        case STDOUT: {
+            op_code cod_op = SYSCALL_IO_STDOUT;
+            char* reg_dir = partes[1]; 
+            char* reg_tam = partes[2];  
+
+            uint32_t dir_logica = obtener_registro(contexto, reg_dir);
+            uint32_t tamanio    = obtener_registro(contexto, reg_tam);
+
+            t_paquete* paquete = crear_paquete(cod_op); 
+            agregar_a_paquete(paquete, &dir_logica, sizeof(uint32_t));
+            agregar_a_paquete(paquete, &tamanio,    sizeof(uint32_t));
+            
+            mandar_syscall(socket_scheduler, paquete);
+            finalizar_syscall(contexto, &pc_modificado, &seguir_ejecutando);
             break;
-        case INIT_PROC:
+        }
+
+        case STDIN: {
+            op_code cod_op = SYSCALL_IO_STDIN;
+            char* reg_dir = partes[1]; 
+            char* reg_tam = partes[2];  
+
+            uint32_t dir_logica = obtener_registro(contexto, reg_dir);
+            uint32_t tamanio    = obtener_registro(contexto, reg_tam);
+
+            t_paquete* paquete = crear_paquete(cod_op); 
+            agregar_a_paquete(paquete, &dir_logica, sizeof(uint32_t));
+            agregar_a_paquete(paquete, &tamanio,    sizeof(uint32_t));
+            
+            mandar_syscall(socket_scheduler, paquete);
+            finalizar_syscall(contexto, &pc_modificado, &seguir_ejecutando);
             break;
-        case EXIT:
-            contexto->PC++;
-            pc_modificado = true;
-            seguir_ejecutando = false;
+        }
+
+        case INIT_PROC: {
+            op_code cod_op = SYSCALL_INIT_PROC; 
+            char* path_proceso = partes[1];
+            int prioridad = atoi(partes[2]);
+            
+            t_paquete* paquete = crear_paquete(cod_op); 
+            agregar_a_paquete(paquete, path_proceso, strlen(path_proceso) + 1);
+            agregar_a_paquete(paquete, &prioridad, sizeof(int));
+            
+            mandar_syscall(socket_scheduler, paquete);
+            finalizar_syscall(contexto, &pc_modificado, &seguir_ejecutando);
             break;
+        }
+
+        case EXIT: {
+            op_code cod_op = SYSCALL_EXIT;
+            t_paquete* paquete = crear_paquete(cod_op); 
+            
+            agregar_a_paquete(paquete, &(contexto->pid), sizeof(int));
+            send(socket_scheduler,&cod_op,sizeof(int),0);
+            mandar_syscall(socket_memory, paquete);
+            finalizar_syscall(contexto, &pc_modificado, &seguir_ejecutando);
+            break;
+        }
+
         default:
             log_error(logger_cpu, "PID: %d - Instrucción desconocida: %s", contexto->pid, operacion);
-}
-    if (seguir_ejecutando && !pc_modificado)
-    {
+            break;
+    }
+
+    if (seguir_ejecutando && !pc_modificado) {
         contexto->PC++;
     }
-    
 
     string_array_destroy(partes);
 }
@@ -183,15 +277,15 @@ void enviar_a_scheduler(int pid, op_code interrupcion, int socket_scheduler){
 
 }
 
-void ejecutar_ciclo_instruccion(t_contextoEjecucion* contexto, int socket_memory, int socket_scheduler){
+void ejecutar_ciclo_instruccion(t_contextoEjecucion* contexto,int pid, int socket_memory, int socket_scheduler){
     
     seguir_ejecutando = true;
     
     while(seguir_ejecutando) {
         char* instruccion = fetch(contexto, socket_memory);
-        decode_y_execute(contexto, instruccion);
+        decode_y_execute(contexto, instruccion,pid, socket_memory, socket_scheduler);
         free(instruccion);
-        //contexto->PC++;
+
         
         // Check interrupt AL FINAL de cada ciclo
         int interrupcion = check_interrupt(socket_scheduler);
@@ -310,3 +404,12 @@ void asignar_registro(t_contextoEjecucion* contexto, const char* registro, uint3
 
 }
 
+void mandar_syscall(int socket_cliente, t_paquete* paquete_a_mandar){
+    enviar_paquete(paquete_a_mandar,socket_cliente);
+}
+
+void finalizar_syscall(t_contextoEjecucion* contexto, bool* pc_modificado, bool* seguir_ejecutando) {
+    contexto->PC++;
+    *pc_modificado = true;
+    *seguir_ejecutando = false;
+}
