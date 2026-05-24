@@ -125,32 +125,44 @@ void* atender_cpu(void* socket){
 
 }
 
-void buscar_instruccion(int socket_cliente){
+void buscar_instruccion(int socket_cliente) {
+    t_list* datos = recibir_paquete(socket_cliente);
+    u_int32_t* pc  = list_get(datos, 0);
+    int* pid = list_get(datos, 1);
 
-	//recibir el pc y pid que manda la cpu
-	t_list* datos = recibir_paquete(socket_cliente);		
+    int valor_pc  = *pc;
+    int valor_pid = *pid;
+    list_destroy_and_destroy_elements(datos, free);
 
-	int* pc = list_get(datos, 0);
-	int* pid = list_get(datos, 1);
-			
+    log_info(memory_logger, "Buscando proceso PID: %d PC: %d", valor_pid, valor_pc);
 
+    t_proceso* proceso = buscar_proceso(valor_pid);
+    if (proceso == NULL) {
+        log_error(memory_logger, "Proceso NULL para PID %d", valor_pid);
+        return;
+    }
 
-	t_proceso* proceso = buscar_proceso(*pid);
+    log_info(memory_logger, "Proceso encontrado, path: %s", proceso->path_instrucciones);
+
+    if (proceso->path_instrucciones == NULL) {
+        log_error(memory_logger, "path_instrucciones es NULL para PID %d", valor_pid);
+        return;
+    }
 
 	//leer la instruccion del numero "pc" del archivo
-	char* instruccion = obtener_instruccion(proceso->path_instrucciones,*pc);
-
-	log_info(memory_logger, "falta");
+	char* instruccion = obtener_instruccion(proceso->path_instrucciones, valor_pc);
+	
+	log_info(memory_logger, "## PID: %d - Obtener instrucción: %d - Instrucción: %s",
+             valor_pid, valor_pc, instruccion);
 
 	//mandar la instrucción a la CPU
 
 	t_paquete* paquete =crear_paquete(OBTENER_INSTRUCCION);
-	agregar_a_paquete(paquete,&instruccion,strlen(instruccion) + 1);
+	agregar_a_paquete(paquete,instruccion,strlen(instruccion) + 1);
 	enviar_paquete(paquete, socket_cliente);
 	eliminar_paquete(paquete);
 
 	free(instruccion);
-	list_destroy_and_destroy_elements(datos,free);
 
 }
 
@@ -163,14 +175,7 @@ void obtener_contexto(int socket_cliente){
 
 	t_proceso* proceso = buscar_proceso(*pid);
 
-
-
-	
-	
-	
-
 	enviar_contexto(proceso->contexto, socket_cliente);
-
 
 	log_info(memory_logger, "## PID: %d - Contexto enviado", *pid);
 	list_destroy_and_destroy_elements(datos, free);
@@ -188,7 +193,7 @@ void actualizar_contexto(int socket_cliente){
 }
 
 char* obtener_instruccion(char* path, int numero_linea){
-
+	log_info(memory_logger,"%s",path);
 	FILE* archivo = fopen(path, "r");
 	if (archivo == NULL){
 		log_error(memory_logger,"No se pudo abrir el archivo");

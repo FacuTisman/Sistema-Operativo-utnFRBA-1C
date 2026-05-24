@@ -265,7 +265,12 @@ int recibir_int(int socket) {
 
 char* recibir_string(int socket) {
     int size;
-    char* string_recibido = (char*) recibir_buffer(&size, socket);
-    
+    char* buffer = recibir_buffer(&size, socket);
+
+    char* string_recibido = malloc(size + 1);
+    memcpy(string_recibido, buffer, size);
+    string_recibido[size] = '\0';
+
+    free(buffer); 
     return string_recibido;
 }

@@ -125,3 +125,12 @@ t_contextoEjecucion* recibir_contexto(int socket_recibir) {
     list_destroy_and_destroy_elements(elementos, free);  
     return contexto;
 }
+
+t_contextoEjecucion* recibir_contexto_sin_opcode(int socket_recibir) {
+    int opcode=recibir_operacion(socket_recibir);
+	printf("DEBUG opcode consumido: %d, CONTEXTO vale: %d\n", opcode, CONTEXTO);
+    fflush(stdout);
+	t_contextoEjecucion* contexto_recibido=recibir_contexto(socket_recibir);
+
+	return contexto_recibido;
+}

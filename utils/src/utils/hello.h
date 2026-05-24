@@ -66,5 +66,6 @@ void paquete(int);
 void terminar_programa(int, t_log*, t_config*);
 void enviar_contexto(t_contextoEjecucion*,int);
 t_contextoEjecucion* recibir_contexto(int);
+t_contextoEjecucion* recibir_contexto_sin_opcode(int);
 //void iterator(char*);
 #endif

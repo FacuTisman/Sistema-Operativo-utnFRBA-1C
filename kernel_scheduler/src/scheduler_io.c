@@ -16,9 +16,13 @@ void* hilo_atender_io(void* arg) {
     eliminar_paquete(paquete);
 
     // Esperar respuesta del módulo IO (bloquea este hilo, no el planificador)
-    int respuesta = recibir_operacion(io->socket_io);
+    op_code respuesta = recibir_operacion(io->socket_io);
     // respuesta == IO_FINALIZADA (el op_code que definan)
-
+    if(respuesta!=FIN_IO){
+        log_error(scheduler_logger,"Se obtuvo una operacion desconocida");
+        perror("Se obtuvo una operacion desconocida");
+    }
+    
     log_info(scheduler_logger, "## (%d) finalizó IO y pasa a READY / SUSP. READY",
              proceso->pid);
 

@@ -6,6 +6,9 @@
     int conexion_scheduler;
     char* ip_scheduler;
     char *puerto_scheduler;
+    void ejecutar_sleep(int pid);
+    void ejecutar_stdin(int pid);
+    void ejecutar_stdout(int pid);  
 
 int main(int argc, char* argv[]) {
 
@@ -34,8 +37,6 @@ int main(int argc, char* argv[]) {
     send(conexion_scheduler,tipo, strlen(tipo)+1,0);
     
     log_info(logger,"Conectado al kernel scheduler");
-
-    //enviar_mensaje("hola soy el i/o",conexion);
 
     while(1) {
         
@@ -95,7 +96,7 @@ void ejecutar_stdin(int pid){
     char* buffer =calloc(cantidad + 1, 1);
 
     if (buffer == NULL){
-        printf("a");
+        printf("no encontre palabra");
         return;
     }
 

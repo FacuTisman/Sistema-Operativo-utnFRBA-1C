@@ -35,7 +35,7 @@ pthread_mutex_t mutex_lista_mutex = PTHREAD_MUTEX_INITIALIZER;
 
 t_mutex_simulado* buscar_mutex (char* nombre){
 bool mismo_nombre(void* mutex){
-    return strcmp((((t_mutex_simulado*) mutex) -> nombre), nombre);
+    return strcmp(((t_mutex_simulado*)mutex)->nombre, nombre) == 0;
 }
     return list_find(lista_mutex, mismo_nombre); //devuelve el elemento de la lista si coincide, sino NULL
 }
@@ -188,9 +188,9 @@ void* planificador_corto_plazo() {
         sem_wait(&sem_hay_proceso_en_ready);
         sem_wait(&sem_cpu_libre);
 
-        pthread_mutex_lock(&mutex_ready);
+
             t_pcb* proceso = seleccionar_proceso(algoritmo_actual);
-        pthread_mutex_unlock(&mutex_ready);
+
 
         if (proceso == NULL) {
             // No debería pasar si los semáforos están bien, pero por las dudas
@@ -357,7 +357,10 @@ t_pcb* seleccionar_proceso(char* algoritmo)
 }
 
 t_pcb* seleccionar_proceso_cmn(){
-    return queue_pop(cola_ready);
+    pthread_mutex_lock(&mutex_ready);
+    t_pcb* proceso_obtenido = queue_pop(cola_ready);
+    pthread_mutex_unlock(&mutex_ready);
+    return proceso_obtenido;
     
 }
 

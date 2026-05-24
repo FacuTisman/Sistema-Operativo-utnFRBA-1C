@@ -25,7 +25,12 @@ void* atender_cpu(void* cpu_a_atender) {
 
         switch (cod_op) {
             case SYSCALL_IO_SLEEP: {
-                int ms = recibir_int(cpu->socket_cpu);
+                t_list* paquete = recibir_paquete(cpu->socket_cpu);
+                int* tiempo = list_get(paquete,0);
+
+                int ms = *tiempo;
+                list_destroy_and_destroy_elements(paquete,free); 
+
                 log_info(scheduler_logger, "## (%d) - Solicitó syscall: SLEEP", proceso->pid);
                 cpu->estado_ocupacion = 0;
                 cpu->pid_ejecutandose = -1;
@@ -35,43 +40,71 @@ void* atender_cpu(void* cpu_a_atender) {
             }
 
             case SYSCALL_IO_STDIN: {
-                int tamanio = recibir_int(cpu->socket_cpu);
+                t_list* datos = recibir_paquete(cpu->socket_cpu);
+                //uint32_t* dir_logica = list_get(datos, 0); despues se lo envia al kernel_memory
+                uint32_t* tamanio    = list_get(datos, 1);
+
+                int tam= *tamanio;
+                list_destroy_and_destroy_elements(datos,free); 
+
                 log_info(scheduler_logger, "## (%d) - Solicitó syscall: STDIN", proceso->pid);
+
                 cpu->estado_ocupacion = 0;
                 cpu->pid_ejecutandose = -1;
                 sem_post(&sem_cpu_libre);
-                manejar_io(proceso, "STDIN", tamanio);
+                manejar_io(proceso, "STDIN", tam);
                 break;
             }
 
             case SYSCALL_IO_STDOUT: {
-                int tamanio = recibir_int(cpu->socket_cpu);
+                t_list* datos = recibir_paquete(cpu->socket_cpu);
+                //uint32_t* dir_logica = list_get(datos, 0); despues se lo envia al kernel_memory
+                uint32_t* tamanio    = list_get(datos, 1);
+
+                int tam = *tamanio;
+                list_destroy_and_destroy_elements(datos,free); 
+
                 log_info(scheduler_logger, "## (%d) - Solicitó syscall: STDOUT", proceso->pid);
                 cpu->estado_ocupacion = 0;
                 cpu->pid_ejecutandose = -1;
                 sem_post(&sem_cpu_libre);
-                manejar_io(proceso, "STDOUT", tamanio);
+
+                manejar_io(proceso, "STDOUT", tam);
                 break;
             }
 
             case SYSCALL_MUTEX_CREATE: {
-                char* nombre = recibir_string(cpu->socket_cpu);
+                t_list* datos = recibir_paquete(cpu->socket_cpu);
+                char* nombre=list_get(datos,0);
                 syscall_mutex_create(nombre);
-                free(nombre);
+                list_destroy_and_destroy_elements(datos,free); 
                 break;
             }
 
             case SYSCALL_MUTEX_LOCK: {
-                char* nombre = recibir_string(cpu->socket_cpu);
+                t_list* datos = recibir_paquete(cpu->socket_cpu);
+                char* nombre=list_get(datos,0);
                 syscall_mutex_lock(proceso, nombre);
-                free(nombre);
+                list_destroy_and_destroy_elements(datos,free); 
                 break;
             }
 
             case SYSCALL_MUTEX_UNLOCK: {
-                char* nombre = recibir_string(cpu->socket_cpu);
+                t_list* datos = recibir_paquete(cpu->socket_cpu);
+                char* nombre=list_get(datos,0);
                 syscall_mutex_unlock(proceso, nombre);
-                free(nombre);
+                list_destroy_and_destroy_elements(datos,free); 
+                break;
+            }
+            case SYSCALL_INIT_PROC: {
+                t_list* datos = recibir_paquete(cpu->socket_cpu);
+                char* path_archivo=list_get(datos,0);
+                int* prio= list_get(datos,1);
+
+                int prioridad=*prio;
+
+                crear_proceso(path_archivo,prioridad);
+                list_destroy_and_destroy_elements(datos,free); 
                 break;
             }
 
@@ -80,6 +113,7 @@ void* atender_cpu(void* cpu_a_atender) {
                 cpu->estado_ocupacion = 0;
                 cpu->pid_ejecutandose = -1;
                 sem_post(&sem_cpu_libre);
+                
                 finalizar_proceso(proceso);
                 break;
             }
@@ -89,9 +123,8 @@ void* atender_cpu(void* cpu_a_atender) {
                 cpu->estado_ocupacion = 0;
                 cpu->pid_ejecutandose = -1;
 
-                pthread_mutex_lock(&mutex_ready);
-                    cambiar_estado(proceso, READY);
-                pthread_mutex_unlock(&mutex_ready);
+                cambiar_estado(proceso, READY);
+
 
                 sem_post(&sem_cpu_libre);
                 sem_post(&sem_hay_proceso_en_ready);
