@@ -110,6 +110,11 @@ void* atender_cpu(void* cpu_a_atender) {
 
             case SYSCALL_EXIT: {
                 log_info(scheduler_logger, "## (%d) finalizó su ejecución con motivo de EXIT", proceso->pid);
+                t_paquete* paquete_fin = crear_paquete(SYSCALL_EXIT);
+                agregar_a_paquete(paquete_fin, &proceso->pid, sizeof(int));
+                enviar_paquete(paquete_fin, conexion_memory);
+                eliminar_paquete(paquete_fin);
+
                 cpu->estado_ocupacion = 0;
                 cpu->pid_ejecutandose = -1;
                 sem_post(&sem_cpu_libre);

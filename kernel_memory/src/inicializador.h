@@ -29,7 +29,7 @@ extern int server_kernel_memory;
 void incializar_logs();
 void incializar_config();
 void *atender_cliente(void* socket);
-t_contextoEjecucion* crear_contexto_vacio();
+t_contextoEjecucion* crear_contexto_vacio(int);
 void* atender_cpu(void*);
 void* atender_scheduler(void*);
 char* obtener_instruccion(char*, int);

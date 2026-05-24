@@ -55,7 +55,7 @@ int check_interrupt(int socket_sc) {
 char* fetch(t_contextoEjecucion* contexto, int socket_memory){
     t_paquete* paquete_instruccion=crear_paquete(OBTENER_INSTRUCCION);
     
-    agregar_a_paquete(paquete_instruccion, &contexto->PC,sizeof(int)); 
+    agregar_a_paquete(paquete_instruccion, &contexto->PC,sizeof(u_int32_t)); 
     agregar_a_paquete(paquete_instruccion, &contexto->pid,sizeof(int));
 
     enviar_paquete(paquete_instruccion, socket_memory);
@@ -246,12 +246,8 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
         }
 
         case EXIT: {
-            op_code cod_op = SYSCALL_EXIT;
-            t_paquete* paquete = crear_paquete(cod_op); 
-            
-            agregar_a_paquete(paquete, &(contexto->pid), sizeof(int));
-            send(socket_scheduler,&cod_op,sizeof(int),0);
-            mandar_syscall(socket_memory, paquete);
+            op_code cod_op = SYSCALL_EXIT;           
+            send(socket_scheduler,&cod_op,sizeof(int),0);           
             finalizar_syscall(contexto, &pc_modificado, &seguir_ejecutando);
             break;
         }

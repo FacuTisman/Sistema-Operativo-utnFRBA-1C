@@ -109,6 +109,7 @@ void* atender_cpu(void* socket){
 		case ACTUALIZAR_CONTEXTO:
 			actualizar_contexto(socket_cliente);
 			break;
+		
 		case -1:
 			
 			log_error(memory_logger, "el cliente se desconecto. Terminando servidor");
@@ -252,7 +253,7 @@ void* atender_scheduler(void* socket){
 		int cod_op = recibir_operacion(socket_scheduler);
 
 		switch (cod_op) {
-			case CREAR_PROCESO:
+			case CREAR_PROCESO:{
 				
 			    t_list* datos = recibir_paquete(socket_scheduler);
 			    int* pid =list_get(datos,0);
@@ -266,7 +267,7 @@ void* atender_scheduler(void* socket){
 				t_proceso* nuevo_proceso = malloc(sizeof(t_proceso));
 			    nuevo_proceso->pid = *pid;
 			    nuevo_proceso->path_instrucciones = path_completo;
-			    nuevo_proceso->contexto = crear_contexto_vacio();
+			    nuevo_proceso->contexto = crear_contexto_vacio(*pid);
 				
 			    pthread_mutex_lock(&mutex_procesos);
 			    list_add(lista_procesos,nuevo_proceso);
@@ -277,6 +278,30 @@ void* atender_scheduler(void* socket){
 			    list_destroy_and_destroy_elements(datos,free);
 
 				break;
+			}
+
+			case SYSCALL_EXIT:{
+				t_list* datos = recibir_paquete(socket_scheduler);
+				int* pid = list_get(datos, 0);
+				int valor_pid = *pid;
+				list_destroy_and_destroy_elements(datos, free);
+
+				pthread_mutex_lock(&mutex_procesos);
+					t_proceso* proceso = buscar_proceso(valor_pid);
+					if (proceso != NULL) {
+						bool mismo_pid(void* e) { return ((t_proceso*)e)->pid == valor_pid; }
+						list_remove_by_condition(lista_procesos, mismo_pid);
+						list_destroy_and_destroy_elements(proceso->contexto->tabla_segmentos, free);
+						free(proceso->contexto);
+						free(proceso->path_instrucciones);
+						free(proceso);
+					}
+				pthread_mutex_unlock(&mutex_procesos);
+
+				log_info(memory_logger, "## PID: %d - Proceso finalizado", valor_pid);
+				break;
+			}
+
 			case CREAR_SEGMENTO:
 				break;
 			case ELIMINAR_SEGMENTO:
@@ -296,8 +321,9 @@ void* atender_scheduler(void* socket){
 
 }
 
-t_contextoEjecucion* crear_contexto_vacio(){
+t_contextoEjecucion* crear_contexto_vacio(int pid_nuevo){
 	t_contextoEjecucion* contexto = malloc(sizeof(t_contextoEjecucion));
+	contexto->pid=pid_nuevo;
 	contexto->PC = 0;
 	contexto->registros.AX = 0;
 	contexto->registros.BX = 0;
