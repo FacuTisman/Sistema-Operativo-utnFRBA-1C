@@ -89,7 +89,8 @@ void *atender_cliente(void* socket){
     		t_io* io_nueva = malloc(sizeof(t_io));
     		io_nueva->socket_io = socket_cliente;
     		io_nueva->tipo = tipo_io;
-
+			io_nueva->esta_ocupada=0;
+			
     		pthread_mutex_lock(&mutex_ios);
         		list_add(lista_ios, io_nueva);
     		pthread_mutex_unlock(&mutex_ios);

@@ -259,11 +259,11 @@ void* atender_scheduler(void* socket){
 			    int* pid =list_get(datos,0);
 
 			    char* path_relativo = list_get(datos,1);
-				printf("%s",path_relativo);
+				
 			
 			    char* path_completo =malloc(strlen(SCRIPTS_BASEPATH)+strlen(path_relativo) + 2);
 			    sprintf(path_completo, "%s/%s",SCRIPTS_BASEPATH,path_relativo);
-
+				log_info(memory_logger, "me llego este path: %s, y este pid: %d",path_completo,*pid);
 				t_proceso* nuevo_proceso = malloc(sizeof(t_proceso));
 			    nuevo_proceso->pid = *pid;
 			    nuevo_proceso->path_instrucciones = path_completo;

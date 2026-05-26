@@ -9,13 +9,19 @@ void* hilo_atender_io(void* arg) {
     free(args);
    
     while (io == NULL) {
+    bool esta_libre(void* io_a_verificar){
+        return ((t_io*)io_a_verificar)->esta_ocupada == 0;
+    }
+    
     bool buscar_io_por_tipo(void* elemento) {
         return strcmp(((t_io*)elemento)->tipo, tipo_io) == 0;
     }
 
     pthread_mutex_lock(&mutex_cond_io);
+        
         pthread_mutex_lock(&mutex_ios);
-            io = list_find(lista_ios, buscar_io_por_tipo);
+            t_list* lista_ios_desocupadas = list_filter(lista_ios, esta_libre);
+            io = list_find(lista_ios_desocupadas, buscar_io_por_tipo);
         pthread_mutex_unlock(&mutex_ios);
 
         if (io == NULL) {
@@ -26,7 +32,7 @@ void* hilo_atender_io(void* arg) {
         }
     pthread_mutex_unlock(&mutex_cond_io);
     }
-
+    io->esta_ocupada=1;
     // Enviar el pedido al módulo IO (PID + parámetro)
     // El protocolo exacto depende de lo que acuerden con el módulo IO
     t_paquete* paquete = crear_paquete(IO_REQUEST);
@@ -47,7 +53,11 @@ void* hilo_atender_io(void* arg) {
              proceso->pid);
 
     // BLOCKED → READY
-
+    io->esta_ocupada=0;
+    pthread_mutex_lock(&mutex_cond_io);
+    	pthread_cond_broadcast(&cond_nueva_io); 
+    pthread_mutex_unlock(&mutex_cond_io);
+    
     cambiar_estado(proceso, READY);
 
     sem_post(&sem_hay_proceso_en_ready);

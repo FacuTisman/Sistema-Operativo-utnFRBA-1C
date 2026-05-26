@@ -190,7 +190,6 @@ void* planificador_corto_plazo() {
         sem_wait(&sem_hay_proceso_en_ready);
         sem_wait(&sem_cpu_libre);
 
-
             t_pcb* proceso = seleccionar_proceso(algoritmo_actual);
 
 
@@ -302,6 +301,29 @@ void cambiar_estado(t_pcb *proceso, t_estado nuevo_estado)
             pthread_mutex_lock(&mutex_running);
                 list_add(lista_running, proceso);
             pthread_mutex_unlock(&mutex_running);
+        }
+    }else if (estado_anterior == BLOCKED) {
+        pthread_mutex_lock(&mutex_block);
+            t_queue* cola_temp = queue_create();
+            while (!queue_is_empty(cola_blocked)) {
+                t_pcb* p = queue_pop(cola_blocked);
+                if (p->pid != proceso->pid)
+                    queue_push(cola_temp, p);
+            }
+            while (!queue_is_empty(cola_temp))
+                queue_push(cola_blocked, queue_pop(cola_temp));
+            queue_destroy(cola_temp);
+        pthread_mutex_unlock(&mutex_block);
+
+        t_queue *cola_destino = obtener_cola_destino(nuevo_estado);
+        if (cola_destino!= NULL){
+            pthread_mutex_t* mutex= obtener_mutex(nuevo_estado);
+
+            pthread_mutex_lock(mutex);
+                queue_push(cola_destino, proceso);
+            pthread_mutex_unlock(mutex);
+        } else{
+            perror("No se encontro cola del estado");
         }
     }
     else{    

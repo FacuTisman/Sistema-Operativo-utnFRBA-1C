@@ -28,7 +28,7 @@ void crear_proceso(char* path, int prioridad){
     pthread_mutex_lock(&mutex_new);
     queue_push(cola_new, proceso);
     pthread_mutex_unlock(&mutex_new);
-
+    log_info(scheduler_logger, "me llego este path: %s, y este pid: %d",proceso->path_instrucciones,proceso->pid);
 
 
 //supongo que crea paquete para darle a kernel_memory(pag 15 "Creacion de proceso")

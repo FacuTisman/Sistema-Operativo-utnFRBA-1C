@@ -12,13 +12,10 @@ int esperar_procesos_del_scheduler(int socket_scheduler){
 
 t_contextoEjecucion* solicitar_contexto(int socket_memory, int pid){
     t_paquete* enviar_pid=crear_paquete(OBTENER_CONTEXTO);
-    log_info(logger_cpu,"%d",pid);
     agregar_a_paquete(enviar_pid, &pid,sizeof(int));
     enviar_paquete(enviar_pid,socket_memory);
-    log_info(logger_cpu,"envie pid");
     eliminar_paquete(enviar_pid);
     t_contextoEjecucion* contexto_obtenido= recibir_contexto_sin_opcode(socket_memory);
-    log_info(logger_cpu,"encontre contexto");
     return contexto_obtenido;
 }
 
@@ -117,7 +114,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             log_info(logger_cpu, "PID: %d - SUM %s (%u) + %s (%u) = %u",
                     contexto->pid, reg_destino, valor_destino,
                     reg_origen, valor_origen,
-                    valor_destino + valor_origen);
+                    valor_destino - valor_origen);
 
             asignar_registro(contexto, reg_destino, valor_destino + valor_origen);
             break;
@@ -125,13 +122,18 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
 
 
         case SUB: {
-            char* reg_destino_sub = partes[1];
-            char* reg_origen_sub = partes[2];
+            char* reg_destino = partes[1];
+            char* reg_origen = partes[2];
 
-            uint32_t valor_destino_sub = obtener_registro(contexto, reg_destino_sub);
-            uint32_t valor_origen_sub = obtener_registro(contexto, reg_origen_sub);
+            uint32_t valor_destino = obtener_registro(contexto, reg_destino);
+            uint32_t valor_origen = obtener_registro(contexto, reg_origen);
 
-            asignar_registro(contexto, reg_destino_sub, valor_destino_sub - valor_origen_sub);
+            log_info(logger_cpu, "PID: %d - SUB %s (%u) - %s (%u) = %u",
+                    contexto->pid, reg_destino, valor_destino,
+                    reg_origen, valor_origen,
+                    valor_destino + valor_origen);
+
+            asignar_registro(contexto, reg_destino, valor_destino - valor_origen);
             break;
         }
 
@@ -188,7 +190,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             agregar_a_paquete(paquete, nombre_mutex, strlen(nombre_mutex) + 1);
 
             mandar_syscall(socket_scheduler, paquete);
-            finalizar_syscall(contexto, &pc_modificado, &seguir_ejecutando);
+            
             break;
         }
 
@@ -198,7 +200,6 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
         case SLEEP: {
             op_code cod_op = SYSCALL_IO_SLEEP;
             int tiempo_ms = atoi(partes[1]);
-            log_info(logger_cpu,"tiempo que recibi: %d",tiempo_ms);
             t_paquete* paquete = crear_paquete(cod_op); 
             
             agregar_a_paquete(paquete, &tiempo_ms, sizeof(int));
@@ -246,13 +247,12 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             op_code cod_op = SYSCALL_INIT_PROC; 
             char* path_proceso = partes[1];
             int prioridad = atoi(partes[2]);
-            
             t_paquete* paquete = crear_paquete(cod_op); 
             agregar_a_paquete(paquete, path_proceso, strlen(path_proceso) + 1);
             agregar_a_paquete(paquete, &prioridad, sizeof(int));
             
             mandar_syscall(socket_scheduler, paquete);
-            finalizar_syscall(contexto, &pc_modificado, &seguir_ejecutando);
+            
             break;
         }
 
@@ -288,7 +288,7 @@ void enviar_a_scheduler(int pid, op_code interrupcion, int socket_scheduler){
 void ejecutar_ciclo_instruccion(t_contextoEjecucion* contexto,int pid, int socket_memory, int socket_scheduler){
     
     seguir_ejecutando = true;
-    
+    fue_exit=false;
     while(seguir_ejecutando) {
         char* instruccion = fetch(contexto, socket_memory);
         decode_y_execute(contexto, instruccion,pid, socket_memory, socket_scheduler);
@@ -305,7 +305,9 @@ void ejecutar_ciclo_instruccion(t_contextoEjecucion* contexto,int pid, int socke
     }
     if(fue_exit==false){
         actualizarContexto(contexto, socket_memory);
+        
     }
+    
 }
 
 

@@ -35,6 +35,7 @@ typedef struct
 typedef struct {
     int socket_io;
     char* tipo;  // "SLEEP", "STDIN", "STDOUT"
+    int esta_ocupada; // 0= libre, 1= ocupada
 } t_io;
 
 void *atender_cliente(void* socket);
