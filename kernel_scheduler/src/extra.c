@@ -29,6 +29,7 @@ void* atender_cpu(void* cpu_a_atender) {
                 int* tiempo = list_get(paquete,0);
 
                 int ms = *tiempo;
+                log_info(scheduler_logger,"recibi de este pid: %d , este tiempo %d",proceso->pid,ms);
                 list_destroy_and_destroy_elements(paquete,free); 
 
                 log_info(scheduler_logger, "## (%d) - Solicitó syscall: SLEEP", proceso->pid);

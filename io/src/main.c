@@ -6,9 +6,9 @@
     int conexion_scheduler;
     char* ip_scheduler;
     char *puerto_scheduler;
-    void ejecutar_sleep(int pid);
-    void ejecutar_stdin(int pid);
-    void ejecutar_stdout(int pid);  
+    void ejecutar_sleep(int pid, int);
+    void ejecutar_stdin(int pid, int);
+    void ejecutar_stdout(int pid, int);  
 
 int main(int argc, char* argv[]) {
 
@@ -41,26 +41,32 @@ int main(int argc, char* argv[]) {
     log_info(logger,"Conectado al kernel scheduler");
 
     while(1) {
-        
-        int pid;
-        int bytes = recv(conexion_scheduler, &pid, sizeof(int), MSG_WAITALL);
+        int bytes= recibir_operacion(conexion_scheduler);
+        t_list* paquete_io = recibir_paquete(conexion_scheduler);
+        int* p_pid= list_get(paquete_io,0);
+        int* param= list_get (paquete_io,1);
 
-        if(bytes <=0){
+        int pid = *p_pid;
+        int parametro= *param;
+
+        list_destroy_and_destroy_elements(paquete_io,free);
+
+        if(bytes !=IO_REQUEST){
             log_error(logger,"## Scheduler desconectado");
             break;
         }
 
         if(strcmp(tipo, "SLEEP") == 0){
         
-            ejecutar_sleep(pid);
+            ejecutar_sleep(pid, parametro);
         }
 
         else if(strcmp(tipo, "STDIN") == 0){
-            ejecutar_stdin(pid);
+            ejecutar_stdin(pid, parametro);
         }
         
         else if(strcmp(tipo, "STDOUT") == 0){
-            ejecutar_stdout(pid);
+            ejecutar_stdout(pid, parametro);
         }
 
         log_info(logger, "## PID: %d - FIN de IO", pid);
@@ -78,20 +84,20 @@ int main(int argc, char* argv[]) {
     return 0;
 }
 
-void ejecutar_sleep(int pid){
+void ejecutar_sleep(int pid, int parametro){
     
     //recibe el tiempo de la socket
-    int tiempo_ms = 1000* recibir_operacion(conexion_scheduler);
+    int tiempo_ms = 1000* parametro;
 
-    log_info(logger,"## PID: %d - Haciendo sleep por %d milisegúndos",pid,tiempo_ms);
+    log_info(logger,"## PID: %d - Haciendo sleep por %d milisegúndos",pid,parametro);
 
     usleep(tiempo_ms);
 }
 
-void ejecutar_stdin(int pid){
+void ejecutar_stdin(int pid, int cantidad){
 
     //recibe la cantidad de de caracteres que tiene que leer
-    int cantidad = recibir_operacion(conexion_scheduler);
+    
 
     log_info(logger, "## PID: %d - Ingrese %d caracteres:", pid, cantidad);
 
@@ -107,11 +113,10 @@ void ejecutar_stdin(int pid){
     free(buffer);
 }
 
-void ejecutar_stdout(int pid){
+void ejecutar_stdout(int pid, int tamanio){
     //Recibir el contenido a imprimir
     //Deberia mandar el tamaño y luego el contenido 
 
-    int tamanio = recibir_operacion(conexion_scheduler);
     char* contenido = calloc(tamanio+1, 1);
 
     if(contenido == NULL){

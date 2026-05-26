@@ -32,6 +32,8 @@ pthread_mutex_t mutex_running = PTHREAD_MUTEX_INITIALIZER;
 
 pthread_mutex_t mutex_lista_mutex = PTHREAD_MUTEX_INITIALIZER;
 
+pthread_cond_t cond_nueva_io = PTHREAD_COND_INITIALIZER;
+pthread_mutex_t mutex_cond_io = PTHREAD_MUTEX_INITIALIZER;
 
 t_mutex_simulado* buscar_mutex (char* nombre){
 bool mismo_nombre(void* mutex){
@@ -292,9 +294,9 @@ void cambiar_estado(t_pcb *proceso, t_estado nuevo_estado)
             pthread_mutex_unlock(&mutex_running);
 
             pthread_mutex_t* mutex= obtener_mutex(nuevo_estado);
-                pthread_mutex_lock(mutex);
-                    queue_push(cola_destino, proceso);
-                pthread_mutex_unlock(mutex);
+            pthread_mutex_lock(mutex);
+                queue_push(cola_destino, proceso);
+            pthread_mutex_unlock(mutex);
         }
         else {
             pthread_mutex_lock(&mutex_running);
@@ -375,38 +377,17 @@ t_cpu* obtener_cpu_libre(){
 }
 
 void manejar_io(t_pcb* proceso, char* tipo_io, int param) {
-    // 1. Buscar una IO del tipo pedido
-    
-    bool buscar_io_por_tipo(void* elemento){
-		t_io* io = (t_io*) elemento;
-		return strcmp(io->tipo, tipo_io) == 0;
-	}
-
-    pthread_mutex_lock(&mutex_ios);
-        t_io* io = list_find(lista_ios, buscar_io_por_tipo); 
-    pthread_mutex_unlock(&mutex_ios);
-
-    if (io == NULL) {
-        //si no hay, lo ignoro
-        remover_proceso_running(proceso);
-        cambiar_estado(proceso,READY);
-        sem_post(&sem_hay_proceso_en_ready);
-
-        return; 
-    }
-
-    // 2. Proceso pasa a BLOCKED
 
     cambiar_estado(proceso, BLOCKED);
-
-    // Log obligatorio del enunciado
+    
     log_info(scheduler_logger, "## (%d) - Solicitó syscall: %s", proceso->pid, tipo_io);
 
-    // 3. Lanzar hilo que envía el pedido a IO y espera la respuesta
+    // 3. CREO UNA IO, sin referencia
     t_args_io* args = malloc(sizeof(t_args_io));
     args->proceso = proceso;
-    args->io      = io;
+    args->io      = NULL;
     args->param   = param;
+    args->tipo_io_a_buscar=tipo_io;
 
     pthread_t hilo;
     pthread_create(&hilo, NULL, hilo_atender_io, args);
@@ -438,6 +419,7 @@ void remover_proceso_running(t_pcb* proceso_a_remover ){
         bool es_mismo_proceso_por_pid(void* elem) {
             return ((t_pcb*)elem)->pid == pid_a_remover;
         }
+        log_info(scheduler_logger,"encontre este pid para remover: %d",pid_a_remover);
         list_remove_by_condition(lista_running, es_mismo_proceso_por_pid);
     
 }

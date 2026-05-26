@@ -66,6 +66,7 @@ void iniciar_planificador_CP();
         t_pcb* proceso;
         t_io*  io;
         int    param;   // milisegundos para SLEEP, tamaño para STDIN/STDOUT
+        char* tipo_io_a_buscar;
     } t_args_io;
 
     typedef struct {
@@ -77,6 +78,9 @@ void iniciar_planificador_CP();
 
 extern t_list*          lista_mutex;
 extern pthread_mutex_t  mutex_lista_mutex; // para proteger la lista
+
+extern pthread_cond_t  cond_nueva_io;   //para dormir hilos si no hay IO's
+extern pthread_mutex_t mutex_cond_io; 
 
 void syscall_mutex_create(char* nombre);
 void syscall_mutex_lock(t_pcb* proceso, char* nombre);

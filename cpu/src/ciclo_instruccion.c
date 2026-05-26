@@ -3,6 +3,7 @@
 
 t_log* logger_cpu = NULL;
 bool seguir_ejecutando = true;
+bool fue_exit = false;
 
 int esperar_procesos_del_scheduler(int socket_scheduler){
     int pid= recibir_operacion(socket_scheduler);
@@ -94,6 +95,8 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             char* reg = partes[1];
             uint32_t valor = atoi(partes[2]);
 
+            log_info(logger_cpu, "PID: %d - SET %s = %u", contexto->pid, reg, valor);
+
             if (strcmp(reg, "PC") == 0) {
                 contexto->PC = valor;
                 pc_modificado = true;
@@ -102,6 +105,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             }
             break;
         }
+
         
         case SUM: {
             char* reg_destino = partes[1];
@@ -110,9 +114,15 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             uint32_t valor_destino = obtener_registro(contexto, reg_destino);
             uint32_t valor_origen = obtener_registro(contexto, reg_origen);
 
+            log_info(logger_cpu, "PID: %d - SUM %s (%u) + %s (%u) = %u",
+                    contexto->pid, reg_destino, valor_destino,
+                    reg_origen, valor_origen,
+                    valor_destino + valor_origen);
+
             asignar_registro(contexto, reg_destino, valor_destino + valor_origen);
             break;
         }
+
 
         case SUB: {
             char* reg_destino_sub = partes[1];
@@ -188,6 +198,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
         case SLEEP: {
             op_code cod_op = SYSCALL_IO_SLEEP;
             int tiempo_ms = atoi(partes[1]);
+            log_info(logger_cpu,"tiempo que recibi: %d",tiempo_ms);
             t_paquete* paquete = crear_paquete(cod_op); 
             
             agregar_a_paquete(paquete, &tiempo_ms, sizeof(int));
@@ -249,6 +260,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             op_code cod_op = SYSCALL_EXIT;           
             send(socket_scheduler,&cod_op,sizeof(int),0);           
             finalizar_syscall(contexto, &pc_modificado, &seguir_ejecutando);
+            fue_exit=true;
             break;
         }
 
@@ -291,9 +303,9 @@ void ejecutar_ciclo_instruccion(t_contextoEjecucion* contexto,int pid, int socke
             break;
             }
     }
-
-    actualizarContexto(contexto, socket_memory);
-
+    if(fue_exit==false){
+        actualizarContexto(contexto, socket_memory);
+    }
 }
 
 
