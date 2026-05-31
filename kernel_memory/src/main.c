@@ -11,7 +11,8 @@ int main(int argc, char* argv[]) {
 	
 	incializar_logs();
 	incializar_config();
-    lista_procesos=list_create(); 
+    lista_procesos=list_create();
+	lista_memory_stick=list_create(); 
 
 	//Iniciar Conexion de servidor
 	server_kernel_memory = iniciar_servidor(memory_logger,PUERTO_ESCUCHA,"Kernel conectado");
@@ -56,10 +57,31 @@ void *atender_cliente(void* socket){
 
 			break;
 		case MEMORY_STICK:
-			//int tamanio;
-            //recv(socket_cliente, &tamanio, sizeof(int), 0);
+			uint32_t tamanio;
+            recv(socket_cliente, &tamanio, sizeof(uint32_t), MSG_WAITALL);
+		
+
+			uint32_t offset =0;
+			if(list_size(lista_memory_stick) >0){
+				t_memory_stick* ultimo = list_get(lista_memory_stick,list_size(lista_memory_stick)-1);
+
+				offset= ultimo->offset_base+ultimo->tamanio;
+			}
+
+			t_memory_stick* stick = malloc(sizeof(t_memory_stick));
+			stick->id = list_size(lista_memory_stick);
+			stick->socket = socket_cliente;
+			stick->offset_base = offset;
+			list_add(lista_memory_stick,stick);
+
+			//creo que deberia ver algo con los espacios libres
+			//capaz falten mutex, si otros trabajan con la lista
+
 			log_info(memory_logger,"## Memory Stick de <TAMANIO> bytes Conectada");
-			
+						
+			//me falta notificar al scheduler, lo hago mas tarde
+
+
 			break;
 		case SWAP:
 			log_info(memory_logger,"Se conecto una SWAP");
@@ -87,6 +109,61 @@ void *atender_cliente(void* socket){
 	
 	return EXIT_SUCCESS;
 }
+
+t_hueco_libre* seleccionar_hueco(uint32_t tamanio){
+
+	t_hueco_libre* elegido = NULL;
+
+	bool es_best = strcmp(ALLOCATION_STRATEGY, "BEST") ==0;
+
+	for(int i=0; i< list_size(lista_huecos_libres); i++){
+		t_hueco_libre* elemento = list_get(lista_huecos_libres, i);
+
+		if(elemento->tamanio < tamanio) continue;
+
+		if(elegido == NULL){
+			elegido = elemento;
+			continue;
+		}
+		//Si es el agoritmo best daria el mas chico
+		//hueco libre mas pequeño que sea suficiente
+		//aumenta la fragmentación externa
+		if(es_best && (elemento->tamanio < elegido->tamanio )) elegido = h; 
+		//claramente si no lo es, usa el worst 
+		//hueco libre mas grande disponible
+		//utiliza los huecos de espacio mas grandes
+		if(!es_best && (elemento->tamanio < elegido->tamanio)) elegido =h; // 
+	}
+
+	return elegido;
+}
+
+int crear_segemento(int pid, int id_segmento, uint32_t tamanio){
+	//jajja
+}
+
+
+t_proceso* buscar_proceso(int pid_buscado){
+	
+	bool el_proceso(void* elemento){
+		t_proceso* proceso = (t_proceso*) elemento;
+		return proceso->pid == pid_buscado;
+	}
+
+	//pthread_mutex_lock(&mutex_proceso); se utiliza semaforos?
+		t_proceso* resultado = list_find(lista_procesos, el_proceso);
+	//pthread_mutex_unlock(&mutex_proceso);
+
+	if(resultado==NULL){
+		log_error(memory_logger, "NO ENCONTRE PROCESO con PID %d", pid_buscado);
+    	return NULL;	
+	}
+
+	return resultado;
+
+	//return list_find(lista_procesos, el_proceso);
+}
+
 
 void* atender_cpu(void* socket){
 	int socket_cliente = *(int *)socket;
@@ -303,6 +380,24 @@ void* atender_scheduler(void* socket){
 			}
 
 			case CREAR_SEGMENTO:
+				
+				t_list* datos =recibir_paquete(socket_scheduler);
+
+				int* pid = list_get(datos,0);
+				int* id_segmento = list_get(datos,1);
+				uint32_t* tamanio = list_get(datos, 2);
+
+				//mas jaja, falta crearlo  
+				int resultado = crear_segemento(*pid, *id_segemento,*tamanio);
+
+				list_destroy_and_destroy_elements(datos,free);
+
+				t_paquete* respuesta =crear_paquete(CREAR_SEGMENTO);
+				agregar_a_paquete(respuesta, &resultado, sizeof(int));
+				enviar_paquete(respuesta, socket_scheduler);
+				eliminar_paquete(respuesta);
+
+
 				break;
 			case ELIMINAR_SEGMENTO:
 				break;
@@ -320,6 +415,9 @@ void* atender_scheduler(void* socket){
 	liberar_conexion(socket_scheduler); 
 
 }
+
+
+
 
 t_contextoEjecucion* crear_contexto_vacio(int pid_nuevo){
 	t_contextoEjecucion* contexto = malloc(sizeof(t_contextoEjecucion));
