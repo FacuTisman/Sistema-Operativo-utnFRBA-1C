@@ -12,7 +12,7 @@
 extern t_queue* cola_new;
 extern t_queue* cola_ready;
 extern t_list* lista_running;
-extern t_queue* cola_blocked;
+extern t_list* lista_blocked;
 extern t_queue* cola_blocked_susp;
 extern t_queue* cola_ready_susp;
 
@@ -86,7 +86,7 @@ void syscall_mutex_create(char* nombre);
 void syscall_mutex_lock(t_pcb* proceso, char* nombre);
 void syscall_mutex_unlock(t_pcb* proceso, char* nombre);
 t_pcb* buscar_proceso_por_pid(int);
-void remover_proceso_running(t_pcb*);
+void remover_proceso(t_pcb*,t_list*);
 void finalizar_proceso(t_pcb* proceso);
 bool comparar_nombre_mutex();
 #endif

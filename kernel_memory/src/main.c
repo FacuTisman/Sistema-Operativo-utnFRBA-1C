@@ -12,7 +12,7 @@ int main(int argc, char* argv[]) {
 	incializar_logs();
 	incializar_config();
     lista_procesos=list_create();
-	lista_memory_stick=list_create(); 
+	//lista_memory_stick=list_create(); 
 
 	//Iniciar Conexion de servidor
 	server_kernel_memory = iniciar_servidor(memory_logger,PUERTO_ESCUCHA,"Kernel conectado");
@@ -57,6 +57,7 @@ void *atender_cliente(void* socket){
 
 			break;
 		case MEMORY_STICK:
+		/*
 			uint32_t tamanio;
             recv(socket_cliente, &tamanio, sizeof(uint32_t), MSG_WAITALL);
 		
@@ -80,6 +81,7 @@ void *atender_cliente(void* socket){
 			log_info(memory_logger,"## Memory Stick de <TAMANIO> bytes Conectada");
 						
 			//me falta notificar al scheduler, lo hago mas tarde
+			*/
 
 
 			break;
@@ -109,7 +111,7 @@ void *atender_cliente(void* socket){
 	
 	return EXIT_SUCCESS;
 }
-
+/*
 t_hueco_libre* seleccionar_hueco(uint32_t tamanio){
 
 	t_hueco_libre* elegido = NULL;
@@ -162,7 +164,7 @@ t_proceso* buscar_proceso(int pid_buscado){
 	return resultado;
 
 	//return list_find(lista_procesos, el_proceso);
-}
+} */
 
 
 void* atender_cpu(void* socket){
@@ -380,7 +382,7 @@ void* atender_scheduler(void* socket){
 			}
 
 			case CREAR_SEGMENTO:
-				
+				/*
 				t_list* datos =recibir_paquete(socket_scheduler);
 
 				int* pid = list_get(datos,0);
@@ -396,7 +398,7 @@ void* atender_scheduler(void* socket){
 				agregar_a_paquete(respuesta, &resultado, sizeof(int));
 				enviar_paquete(respuesta, socket_scheduler);
 				eliminar_paquete(respuesta);
-
+*/
 
 				break;
 			case ELIMINAR_SEGMENTO:

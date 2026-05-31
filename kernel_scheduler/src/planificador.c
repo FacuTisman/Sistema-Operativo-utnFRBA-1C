@@ -3,7 +3,7 @@
 t_queue *cola_new = NULL;
 t_queue *cola_ready = NULL;
 t_list *lista_running = NULL;
-t_queue *cola_blocked = NULL;
+t_list *lista_blocked = NULL;
 t_queue *cola_blocked_susp = NULL;
 t_queue *cola_ready_susp = NULL;
  
@@ -128,7 +128,7 @@ void inicializar_planificadores(void){
     cola_new          = queue_create();
     cola_ready        = queue_create();
     lista_running      = list_create();
-    cola_blocked      = queue_create();
+    lista_blocked      = list_create();
     cola_blocked_susp = queue_create();
     cola_ready_susp   = queue_create();
     
@@ -289,7 +289,7 @@ void cambiar_estado(t_pcb *proceso, t_estado nuevo_estado)
         if(estado_anterior==RUNNING){
             t_queue *cola_destino = obtener_cola_destino(nuevo_estado);
             pthread_mutex_lock(&mutex_running);
-                remover_proceso_running(proceso);
+                remover_proceso(proceso,lista_running);
             pthread_mutex_unlock(&mutex_running);
 
             pthread_mutex_t* mutex= obtener_mutex(nuevo_estado);
@@ -302,28 +302,23 @@ void cambiar_estado(t_pcb *proceso, t_estado nuevo_estado)
                 list_add(lista_running, proceso);
             pthread_mutex_unlock(&mutex_running);
         }
-    }else if (estado_anterior == BLOCKED) {
-        pthread_mutex_lock(&mutex_block);
-            t_queue* cola_temp = queue_create();
-            while (!queue_is_empty(cola_blocked)) {
-                t_pcb* p = queue_pop(cola_blocked);
-                if (p->pid != proceso->pid)
-                    queue_push(cola_temp, p);
-            }
-            while (!queue_is_empty(cola_temp))
-                queue_push(cola_blocked, queue_pop(cola_temp));
-            queue_destroy(cola_temp);
-        pthread_mutex_unlock(&mutex_block);
+    }else if(estado_anterior==BLOCKED || nuevo_estado==BLOCKED){
 
-        t_queue *cola_destino = obtener_cola_destino(nuevo_estado);
-        if (cola_destino!= NULL){
+        if(estado_anterior==BLOCKED){
+            t_queue *cola_destino = obtener_cola_destino(nuevo_estado);
+            pthread_mutex_lock(&mutex_block);
+                remover_proceso(proceso, lista_blocked);
+            pthread_mutex_unlock(&mutex_block);
+
             pthread_mutex_t* mutex= obtener_mutex(nuevo_estado);
-
             pthread_mutex_lock(mutex);
                 queue_push(cola_destino, proceso);
             pthread_mutex_unlock(mutex);
-        } else{
-            perror("No se encontro cola del estado");
+        }
+        else {
+            pthread_mutex_lock(&mutex_block);
+                list_add(lista_blocked, proceso);
+            pthread_mutex_unlock(&mutex_block);
         }
     }
     else{    
@@ -349,8 +344,7 @@ t_queue *obtener_cola_destino(t_estado estado)
     {
     case READY:
         return cola_ready;
-    case BLOCKED:
-        return cola_blocked;
+    
     case SUSP_BLOCKED:
         return cola_blocked_susp;
     case SUSP_READY:
@@ -428,20 +422,20 @@ t_pcb* buscar_proceso_por_pid(int pid) {
 
 void finalizar_proceso(t_pcb* proceso_a_terminar){
     pthread_mutex_lock(&mutex_running);
-        remover_proceso_running(proceso_a_terminar);
+        remover_proceso(proceso_a_terminar,lista_running);
     pthread_mutex_unlock(&mutex_running);
 
     free(proceso_a_terminar->path_instrucciones);
     free(proceso_a_terminar);
 }
 
-void remover_proceso_running(t_pcb* proceso_a_remover ){
+void remover_proceso(t_pcb* proceso_a_remover, t_list* lista){
     //puede tardar muchos por los mutex ya que toda esta funcion se establece como REGION CRITICA
         int pid_a_remover = proceso_a_remover->pid;
         bool es_mismo_proceso_por_pid(void* elem) {
             return ((t_pcb*)elem)->pid == pid_a_remover;
         }
         log_info(scheduler_logger,"encontre este pid para remover: %d",pid_a_remover);
-        list_remove_by_condition(lista_running, es_mismo_proceso_por_pid);
+        list_remove_by_condition(lista, es_mismo_proceso_por_pid);
     
 }
