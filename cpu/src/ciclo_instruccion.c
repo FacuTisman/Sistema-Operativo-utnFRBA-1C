@@ -114,7 +114,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             log_info(logger_cpu, "PID: %d - SUM %s (%u) + %s (%u) = %u",
                     contexto->pid, reg_destino, valor_destino,
                     reg_origen, valor_origen,
-                    valor_destino - valor_origen);
+                    valor_destino + valor_origen);
 
             asignar_registro(contexto, reg_destino, valor_destino + valor_origen);
             break;
@@ -131,7 +131,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             log_info(logger_cpu, "PID: %d - SUB %s (%u) - %s (%u) = %u",
                     contexto->pid, reg_destino, valor_destino,
                     reg_origen, valor_origen,
-                    valor_destino + valor_origen);
+                    valor_destino - valor_origen);
 
             asignar_registro(contexto, reg_destino, valor_destino - valor_origen);
             break;
@@ -190,6 +190,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             agregar_a_paquete(paquete, nombre_mutex, strlen(nombre_mutex) + 1);
 
             mandar_syscall(socket_scheduler, paquete);
+            finalizar_syscall(contexto, &pc_modificado, &seguir_ejecutando);
             
             break;
         }
@@ -252,6 +253,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             agregar_a_paquete(paquete, &prioridad, sizeof(int));
             
             mandar_syscall(socket_scheduler, paquete);
+            finalizar_syscall(contexto, &pc_modificado, &seguir_ejecutando);
             
             break;
         }
@@ -416,6 +418,7 @@ void asignar_registro(t_contextoEjecucion* contexto, const char* registro, uint3
 
 void mandar_syscall(int socket_cliente, t_paquete* paquete_a_mandar){
     enviar_paquete(paquete_a_mandar,socket_cliente);
+    eliminar_paquete(paquete_a_mandar);// para liberar memoria del paquete después de enviarlo
 }
 
 void finalizar_syscall(t_contextoEjecucion* contexto, bool* pc_modificado, bool* seguir_ejecutando) {
