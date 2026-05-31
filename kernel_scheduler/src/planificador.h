@@ -15,7 +15,7 @@ extern t_list* lista_running;
 extern t_list* lista_blocked;
 extern t_queue* cola_blocked_susp;
 extern t_queue* cola_ready_susp;
-
+extern t_queue **array_cmn;
 
 extern pthread_mutex_t mutex_new;
 extern pthread_mutex_t mutex_ready;
@@ -23,6 +23,7 @@ extern pthread_mutex_t mutex_ready_susp;
 extern pthread_mutex_t mutex_block;
 extern pthread_mutex_t mutex_block_susp;
 extern pthread_mutex_t mutex_running;
+extern pthread_mutex_t* array_mutex_cmn;
 
 extern pthread_mutex_t mutex_lista_mutex;
 extern pthread_mutex_t mutex_cpus;
@@ -42,7 +43,7 @@ extern pthread_mutex_t mutex_ios;
 
 void manejar_io(t_pcb* proceso, char* tipo_io, int param);
 void* hilo_atender_io(void* arg);
-
+int calcular_numero_colas(char**);
 void iniciar_planificador_CP(void);
 void* planificador_corto_plazo();
 t_pcb* seleccionar_proceso(char* algoritmo);

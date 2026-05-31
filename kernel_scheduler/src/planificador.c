@@ -6,6 +6,8 @@ t_list *lista_running = NULL;
 t_list *lista_blocked = NULL;
 t_queue *cola_blocked_susp = NULL;
 t_queue *cola_ready_susp = NULL;
+t_queue **array_cmn = NULL;
+
  
 
 sem_t sem_hay_proceso_en_new;
@@ -29,6 +31,10 @@ pthread_mutex_t mutex_ready_susp = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_block = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_block_susp = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_running = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t* array_mutex_cmn=NULL;
+
+char** algoritmos_colas;
+int cantidad_colas;
 
 pthread_mutex_t mutex_lista_mutex = PTHREAD_MUTEX_INITIALIZER;
 
@@ -124,6 +130,17 @@ void syscall_mutex_unlock(t_pcb* proceso, char* nombre) {
     }
 }
 
+
+int calcular_numero_colas(char** algoritmos_colas){
+    
+    int cantidad_colas = 0;
+
+    while (algoritmos_colas[cantidad_colas] != NULL){
+    cantidad_colas++;
+    }
+
+    return cantidad_colas;
+}
 void inicializar_planificadores(void){
     cola_new          = queue_create();
     cola_ready        = queue_create();
@@ -135,6 +152,17 @@ void inicializar_planificadores(void){
     algoritmo_actual = config_get_string_value(scheduler_config,"PLANIFICATION_ALGORITHM");  
     if(strcmp(algoritmo_actual, "RR") == 0){   
         quantum_ms = config_get_int_value(scheduler_config,"RR_QUANTUM"); 
+    }
+    else if(strcmp(algoritmo_actual,"CMN")==0){
+        algoritmos_colas=config_get_array_value(scheduler_config,"QUEUES_ALGORITHMS");
+        cantidad_colas = calcular_numero_colas(algoritmos_colas);
+        array_cmn       = malloc(sizeof(t_queue*)        * cantidad_colas);
+        array_mutex_cmn = malloc(sizeof(pthread_mutex_t) * cantidad_colas);
+
+        for(int i = 0; i < cantidad_colas; i++){    
+            array_cmn[i]       = queue_create();
+            pthread_mutex_init(&array_mutex_cmn[i], NULL); 
+        }
     }
     lista_cpus = list_create();
     lista_ios = list_create();
@@ -215,18 +243,30 @@ void* planificador_corto_plazo() {
         // Enviamos el PID a la CPU por su socket
         send(cpu->socket_cpu, &proceso->pid, sizeof(int), 0); 
 
+        char* algoritmo_cola_actual;
+
+        if(strcmp(algoritmo_actual, "CMN") == 0){
+            algoritmo_cola_actual = algoritmos_colas[proceso->prioridad];
+        } else {
+            algoritmo_cola_actual = algoritmo_actual;
+        }
         // Si es RR, lanzamos el timer del quantum en un hilo aparte
-        if(strcmp(algoritmo_actual, "RR") == 0){
+        if(strcmp(algoritmo_cola_actual, "RR") == 0){
             int* socket_cpu_ptr = malloc(sizeof(int));
             *socket_cpu_ptr = cpu->socket_cpu;
+            pthread_t hilo_verificar_running;
             pthread_t hilo_quantum;
+
+
+            pthread_create(&hilo_verificar_running,NULL,verificar_running,proceso);
+            pthread_detach(hilo_verificar_running);
             pthread_create(&hilo_quantum, NULL, manejar_quantum, socket_cpu_ptr);
             pthread_detach(hilo_quantum);
-            
         }
+        }
+       
     }
-    return NULL;
-}
+    
 
 void* manejar_quantum(void* arg) {
     int socket_cpu = *(int*)arg;
@@ -239,6 +279,15 @@ void* manejar_quantum(void* arg) {
     send(socket_cpu, &interrupcion, sizeof(int), 0);
 
     return NULL;
+}
+
+verificar_running(void* arg){
+    t_pcb* proceso = (t_pcb*) arg;
+    free(arg);
+    while(proceso->estado==RUNNING){
+    }
+    pthread_cancel(&hilo_quantum);
+
 }
 
 char* nombre_estado(t_estado estado) {
@@ -291,37 +340,62 @@ void cambiar_estado(t_pcb *proceso, t_estado nuevo_estado)
             pthread_mutex_lock(&mutex_running);
                 remover_proceso(proceso,lista_running);
             pthread_mutex_unlock(&mutex_running);
-
-            pthread_mutex_t* mutex= obtener_mutex(nuevo_estado);
-            pthread_mutex_lock(mutex);
-                queue_push(cola_destino, proceso);
-            pthread_mutex_unlock(mutex);
+            if(nuevo_estado==BLOCKED){
+                pthread_mutex_lock(&mutex_block);
+                    list_add(lista_blocked,proceso);
+                pthread_mutex_unlock(&mutex_block);
+            }
+            else{ //se va a ready
+                if(cola_destino == NULL){
+                    pthread_mutex_lock(&array_mutex_cmn[proceso->prioridad]);
+                        queue_push(array_cmn[proceso->prioridad],proceso);
+                    pthread_mutex_unlock(&array_mutex_cmn[proceso->prioridad]);
+                }
+                else{
+                    pthread_mutex_lock(&mutex_ready);
+                        queue_push(cola_ready, proceso);
+                    pthread_mutex_unlock(&mutex_ready);
+                }
+            }
         }
-        else {
+        else { //nuevo_estado==RUNNING
             pthread_mutex_lock(&mutex_running);
                 list_add(lista_running, proceso);
             pthread_mutex_unlock(&mutex_running);
         }
-    }else if(estado_anterior==BLOCKED || nuevo_estado==BLOCKED){
-
-        if(estado_anterior==BLOCKED){
+    }else if(estado_anterior==BLOCKED){
             t_queue *cola_destino = obtener_cola_destino(nuevo_estado);
             pthread_mutex_lock(&mutex_block);
                 remover_proceso(proceso, lista_blocked);
             pthread_mutex_unlock(&mutex_block);
 
+            if(cola_destino == NULL){ // blocked -> Ready CMN
+                pthread_mutex_lock(&array_mutex_cmn[proceso->prioridad]);
+                    queue_push(array_cmn[proceso->prioridad],proceso);
+                pthread_mutex_unlock(&array_mutex_cmn[proceso->prioridad]);
+            }
+            else{// blocked -> ready o suspblock
             pthread_mutex_t* mutex= obtener_mutex(nuevo_estado);
             pthread_mutex_lock(mutex);
                 queue_push(cola_destino, proceso);
             pthread_mutex_unlock(mutex);
+            }
         }
-        else {
-            pthread_mutex_lock(&mutex_block);
-                list_add(lista_blocked, proceso);
-            pthread_mutex_unlock(&mutex_block);
+    else if(estado_anterior == NEW){
+        t_queue *cola_destino = obtener_cola_destino(nuevo_estado);
+        if(cola_destino == NULL){ // NEW -> Ready CMN
+            pthread_mutex_lock(&array_mutex_cmn[proceso->prioridad]);
+                queue_push(array_cmn[proceso->prioridad],proceso);
+            pthread_mutex_unlock(&array_mutex_cmn[proceso->prioridad]);
+            }
+        else{ // NEW -> READY
+            pthread_mutex_lock(&mutex_ready);
+                queue_push(cola_ready, proceso);
+            pthread_mutex_unlock(&mutex_ready);
         }
     }
-    else{    
+    
+    else{  
         t_queue *cola_destino = obtener_cola_destino(nuevo_estado);
         if (cola_destino!= NULL){
             pthread_mutex_t* mutex= obtener_mutex(nuevo_estado);
@@ -343,6 +417,9 @@ t_queue *obtener_cola_destino(t_estado estado)
     switch (estado)
     {
     case READY:
+    if (strcmp(algoritmo_actual,"CMN")==0){
+        return NULL;
+    }
         return cola_ready;
     
     case SUSP_BLOCKED:
@@ -368,6 +445,7 @@ t_pcb* seleccionar_proceso(char* algoritmo)
     else if(strcmp(algoritmo, "CMN") == 0){  
         return seleccionar_proceso_cmn();
     }
+
     else {
         log_error(scheduler_logger, "NO SE ENCONTRO ALGORITMO");
     }
@@ -375,11 +453,17 @@ t_pcb* seleccionar_proceso(char* algoritmo)
 }
 
 t_pcb* seleccionar_proceso_cmn(){
-    pthread_mutex_lock(&mutex_ready);
-    t_pcb* proceso_obtenido = queue_pop(cola_ready);
-    pthread_mutex_unlock(&mutex_ready);
-    return proceso_obtenido;
-    
+
+    for(int i = 0; i < cantidad_colas; i ++){
+        pthread_mutex_lock(&array_mutex_cmn[i]);
+            t_pcb* proceso_obtenido = queue_pop(array_cmn[i]);
+        pthread_mutex_unlock(&array_mutex_cmn[i]);
+        if(proceso_obtenido != NULL){
+            return proceso_obtenido;
+        }
+    }
+
+    return NULL;
 }
 
 
@@ -439,3 +523,5 @@ void remover_proceso(t_pcb* proceso_a_remover, t_list* lista){
         list_remove_by_condition(lista, es_mismo_proceso_por_pid);
     
 }
+
+
