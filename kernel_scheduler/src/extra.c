@@ -86,6 +86,12 @@ void* atender_cpu(void* cpu_a_atender) {
                 t_list* datos = recibir_paquete(cpu->socket_cpu);
                 char* nombre=list_get(datos,0);
                 syscall_mutex_lock(proceso, nombre);
+                send(cpu->socket_cpu,&proceso->estado,sizeof(int),0);
+                if(proceso->estado==BLOCKED){
+                    cpu->estado_ocupacion = 0;
+                    cpu->pid_ejecutandose = -1;
+                    sem_post(&sem_cpu_libre);
+                }
                 list_destroy_and_destroy_elements(datos,free); 
                 break;
             }
@@ -125,7 +131,12 @@ void* atender_cpu(void* cpu_a_atender) {
             }
 
             case FIN_QUANTUM: {
-                log_info(scheduler_logger, "## (%d) - Desalojado por fin de quantum", proceso->pid);
+                t_list* datos = recibir_paquete(cpu->socket_cpu);
+                int* pid_recibido = list_get(datos, 0);
+                log_info(scheduler_logger, "## (%d) - Desalojado por fin de quantum", *pid_recibido);
+
+                list_destroy_and_destroy_elements(datos, free);
+
                 cpu->estado_ocupacion = 0;
                 cpu->pid_ejecutandose = -1;
 

@@ -82,7 +82,7 @@ void syscall_mutex_lock(t_pcb* proceso, char* nombre) {
         mutex->tomado        = 1;
         mutex->proceso_dueño = proceso;
         log_info(scheduler_logger, "## (%d) Toma el Mutex %s", proceso->pid, nombre);
-
+        
         // La CPU sigue ejecutando, no hay que bloquear nada
 
     } else {
@@ -92,14 +92,13 @@ void syscall_mutex_lock(t_pcb* proceso, char* nombre) {
         queue_push(mutex->cola_espera, proceso);
 
         cambiar_estado(proceso, BLOCKED);
-
-        // La CPU quedó libre
-        sem_post(&sem_cpu_libre);
     }
 }
 
 void syscall_mutex_unlock(t_pcb* proceso, char* nombre) {
-    t_mutex_simulado* mutex = buscar_mutex(nombre);
+    pthread_mutex_lock(&mutex_lista_mutex);
+        t_mutex_simulado* mutex = buscar_mutex(nombre);
+    pthread_mutex_unlock(&mutex_lista_mutex);
 
     if (mutex == NULL || mutex->proceso_dueño != proceso) {
         log_error(scheduler_logger, "(%d) intentó unlockear mutex que no le pertenece: %s",
@@ -166,6 +165,7 @@ void inicializar_planificadores(void){
     }
     lista_cpus = list_create();
     lista_ios = list_create();
+    lista_mutex = list_create();
 
     sem_init(&sem_hay_proceso_en_new, 0, 0);
     sem_init(&sem_cpu_libre,          0, 0); 
@@ -237,11 +237,8 @@ void* planificador_corto_plazo() {
         cambiar_estado(proceso, RUNNING);
         cpu->estado_ocupacion = 1; 
         cpu->pid_ejecutandose = proceso->pid;
+        cpu->id_rafaga++;
 
-
-
-        // Enviamos el PID a la CPU por su socket
-        send(cpu->socket_cpu, &proceso->pid, sizeof(int), 0); 
 
         char* algoritmo_cola_actual;
 
@@ -251,44 +248,35 @@ void* planificador_corto_plazo() {
             algoritmo_cola_actual = algoritmo_actual;
         }
         // Si es RR, lanzamos el timer del quantum en un hilo aparte
-        if(strcmp(algoritmo_cola_actual, "RR") == 0){
-            int* socket_cpu_ptr = malloc(sizeof(int));
-            *socket_cpu_ptr = cpu->socket_cpu;
-            pthread_t hilo_verificar_running;
+        if(strcmp(algoritmo_cola_actual, "RR") == 0){            
             pthread_t hilo_quantum;
 
-
-            pthread_create(&hilo_verificar_running,NULL,verificar_running,proceso);
-            pthread_detach(hilo_verificar_running);
-            pthread_create(&hilo_quantum, NULL, manejar_quantum, socket_cpu_ptr);
+            pthread_create(&hilo_quantum, NULL, manejar_quantum, (void *)cpu);
             pthread_detach(hilo_quantum);
         }
+        // Enviamos el PID a la CPU por su socket
+        send(cpu->socket_cpu, &proceso->pid, sizeof(int), 0); 
+
         }
-       
     }
-    
 
 void* manejar_quantum(void* arg) {
-    int socket_cpu = *(int*)arg;
-    free(arg);
+    t_cpu* cpu = (t_cpu*) arg;
 
-    usleep(quantum_ms*1000);
+    int ticket_esperado = cpu->id_rafaga;
+
+    usleep(quantum_ms * 1000);
     
-    // Mandar interrupción a la CPU (código de operación que ella entienda)
-    op_code interrupcion = FIN_QUANTUM;   
-    send(socket_cpu, &interrupcion, sizeof(int), 0);
-
+    pthread_mutex_lock(&mutex_cpus);
+    if (cpu->estado_ocupacion == 1 && cpu->id_rafaga == ticket_esperado) {
+        
+        op_code interrupcion = FIN_QUANTUM;   
+        send(cpu->socket_cpu, &interrupcion, sizeof(int), 0);
+    }
+    pthread_mutex_unlock(&mutex_cpus);
     return NULL;
 }
 
-verificar_running(void* arg){
-    t_pcb* proceso = (t_pcb*) arg;
-    free(arg);
-    while(proceso->estado==RUNNING){
-    }
-    pthread_cancel(&hilo_quantum);
-
-}
 
 char* nombre_estado(t_estado estado) {
     switch (estado) {

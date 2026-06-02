@@ -1,6 +1,3 @@
-SET AX 5
-SET BX 3
-SUM AX BX
 INIT_PROC pseudo/p1.txt 1
-SLEEP 2000
+INIT_PROC pseudo/p2.txt 1
 EXIT

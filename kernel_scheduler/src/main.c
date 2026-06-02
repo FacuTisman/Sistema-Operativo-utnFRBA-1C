@@ -72,6 +72,7 @@ void *atender_cliente(void* socket){
 			cpu_a_agregar->socket_cpu = socket_cliente;
 			cpu_a_agregar->estado_ocupacion=0;
 			cpu_a_agregar->pid_ejecutandose=-1;
+			cpu_a_agregar->id_rafaga=0;
 			pthread_mutex_lock(&mutex_cpus);
 			list_add(lista_cpus,cpu_a_agregar);
 			pthread_mutex_unlock(&mutex_cpus);

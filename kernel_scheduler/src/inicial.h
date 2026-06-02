@@ -30,6 +30,7 @@ typedef struct
     int socket_cpu;
     int pid_ejecutandose; // -1 no se ejecuta nada
     int estado_ocupacion; // 1 ocupada, 0 desocupada
+    int id_rafaga; //SI ES RR, VEMOS EL ID DE LA RAFAGA PARA SABER SI HAY QUE BLOQUEARLO POR FIN DE QUANTUM O NO
 }t_cpu;
 
 typedef struct {
