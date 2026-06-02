@@ -166,7 +166,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             agregar_a_paquete(paquete, nombre_mutex, strlen(nombre_mutex) + 1);
 
             mandar_syscall(socket_scheduler, paquete);
-            finalizar_syscall(contexto, &pc_modificado, &seguir_ejecutando);
+            
             break;
         }
 
@@ -178,7 +178,14 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             agregar_a_paquete(paquete, nombre_mutex, strlen(nombre_mutex) + 1);
 
             mandar_syscall(socket_scheduler, paquete);
-            finalizar_syscall(contexto, &pc_modificado, &seguir_ejecutando);
+            
+            t_estado estado_recibido;
+            recv(socket_scheduler, &estado_recibido, sizeof(t_estado), MSG_WAITALL);
+
+            
+            if (estado_recibido == BLOCKED) { //corta la ejecucion                
+                finalizar_syscall_bloqueante(contexto, &pc_modificado, &seguir_ejecutando);
+            } 
             break;
         }
 
@@ -190,7 +197,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             agregar_a_paquete(paquete, nombre_mutex, strlen(nombre_mutex) + 1);
 
             mandar_syscall(socket_scheduler, paquete);
-            finalizar_syscall(contexto, &pc_modificado, &seguir_ejecutando);
+            
             
             break;
         }
@@ -206,7 +213,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             agregar_a_paquete(paquete, &tiempo_ms, sizeof(int));
 
             mandar_syscall(socket_scheduler, paquete);
-            finalizar_syscall(contexto, &pc_modificado, &seguir_ejecutando);
+            finalizar_syscall_bloqueante(contexto, &pc_modificado, &seguir_ejecutando);
             break;
         }
 
@@ -223,7 +230,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             agregar_a_paquete(paquete, &tamanio,    sizeof(uint32_t));
             
             mandar_syscall(socket_scheduler, paquete);
-            finalizar_syscall(contexto, &pc_modificado, &seguir_ejecutando);
+            finalizar_syscall_bloqueante(contexto, &pc_modificado, &seguir_ejecutando);
             break;
         }
 
@@ -240,7 +247,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             agregar_a_paquete(paquete, &tamanio,    sizeof(uint32_t));
             
             mandar_syscall(socket_scheduler, paquete);
-            finalizar_syscall(contexto, &pc_modificado, &seguir_ejecutando);
+            finalizar_syscall_bloqueante(contexto, &pc_modificado, &seguir_ejecutando);
             break;
         }
 
@@ -253,7 +260,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             agregar_a_paquete(paquete, &prioridad, sizeof(int));
             
             mandar_syscall(socket_scheduler, paquete);
-            finalizar_syscall(contexto, &pc_modificado, &seguir_ejecutando);
+            
             
             break;
         }
@@ -261,7 +268,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
         case EXIT: {
             op_code cod_op = SYSCALL_EXIT;           
             send(socket_scheduler,&cod_op,sizeof(int),0);           
-            finalizar_syscall(contexto, &pc_modificado, &seguir_ejecutando);
+            finalizar_syscall_bloqueante(contexto, &pc_modificado, &seguir_ejecutando);
             fue_exit=true;
             break;
         }
@@ -421,7 +428,7 @@ void mandar_syscall(int socket_cliente, t_paquete* paquete_a_mandar){
     eliminar_paquete(paquete_a_mandar);// para liberar memoria del paquete después de enviarlo
 }
 
-void finalizar_syscall(t_contextoEjecucion* contexto, bool* pc_modificado, bool* seguir_ejecutando) {
+void finalizar_syscall_bloqueante(t_contextoEjecucion* contexto, bool* pc_modificado, bool* seguir_ejecutando) {
     contexto->PC++;
     *pc_modificado = true;
     *seguir_ejecutando = false;

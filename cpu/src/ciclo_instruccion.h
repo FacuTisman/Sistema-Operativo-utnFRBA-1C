@@ -54,4 +54,4 @@ t_instruccion_cpu obtener_tipo_instruccion(char* operacion);
 uint32_t obtener_registro(t_contextoEjecucion* contexto, const char* registro);
 void asignar_registro(t_contextoEjecucion* contexto, const char* registro, uint32_t valor);
 void mandar_syscall(int socket, t_paquete*);
-void finalizar_syscall(t_contextoEjecucion*, bool*, bool*);
+void finalizar_syscall_bloqueante(t_contextoEjecucion*, bool*, bool*);
