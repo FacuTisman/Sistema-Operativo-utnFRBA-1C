@@ -255,7 +255,10 @@ void* planificador_corto_plazo() {
             pthread_detach(hilo_quantum);
         }
         // Enviamos el PID a la CPU por su socket
-        send(cpu->socket_cpu, &proceso->pid, sizeof(int), 0); 
+        t_paquete* paquete_pid = crear_paquete(PAQUETE); // 1 como op_code genérico
+        agregar_a_paquete(paquete_pid, &proceso->pid, sizeof(int));
+        enviar_paquete(paquete_pid, cpu->socket_cpu);
+        eliminar_paquete(paquete_pid);
 
         }
     }
@@ -507,7 +510,6 @@ void remover_proceso(t_pcb* proceso_a_remover, t_list* lista){
         bool es_mismo_proceso_por_pid(void* elem) {
             return ((t_pcb*)elem)->pid == pid_a_remover;
         }
-        log_info(scheduler_logger,"encontre este pid para remover: %d",pid_a_remover);
         list_remove_by_condition(lista, es_mismo_proceso_por_pid);
     
 }

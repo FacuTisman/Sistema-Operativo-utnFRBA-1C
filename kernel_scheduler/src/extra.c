@@ -29,7 +29,6 @@ void* atender_cpu(void* cpu_a_atender) {
                 int* tiempo = list_get(paquete,0);
 
                 int ms = *tiempo;
-                log_info(scheduler_logger,"recibi de este pid: %d , este tiempo %d",proceso->pid,ms);
                 list_destroy_and_destroy_elements(paquete,free); 
 
                 log_info(scheduler_logger, "## (%d) - Solicitó syscall: SLEEP", proceso->pid);
@@ -86,7 +85,12 @@ void* atender_cpu(void* cpu_a_atender) {
                 t_list* datos = recibir_paquete(cpu->socket_cpu);
                 char* nombre=list_get(datos,0);
                 syscall_mutex_lock(proceso, nombre);
-                send(cpu->socket_cpu,&proceso->estado,sizeof(int),0);
+
+                t_paquete* paquete_estado = crear_paquete(SYSCALL_MUTEX_LOCK);
+                agregar_a_paquete(paquete_estado, &proceso->estado, sizeof(int));
+                enviar_paquete(paquete_estado, cpu->socket_cpu);
+                eliminar_paquete(paquete_estado);
+
                 if(proceso->estado==BLOCKED){
                     cpu->estado_ocupacion = 0;
                     cpu->pid_ejecutandose = -1;
@@ -132,10 +136,8 @@ void* atender_cpu(void* cpu_a_atender) {
 
             case FIN_QUANTUM: {
                 t_list* datos = recibir_paquete(cpu->socket_cpu);
-                int* pid_recibido = list_get(datos, 0);
-                log_info(scheduler_logger, "## (%d) - Desalojado por fin de quantum", *pid_recibido);
-
                 list_destroy_and_destroy_elements(datos, free);
+                log_info(scheduler_logger, "## (%d) - Desalojado por fin de quantum", proceso->pid);
 
                 cpu->estado_ocupacion = 0;
                 cpu->pid_ejecutandose = -1;

@@ -4,9 +4,22 @@
 t_log* logger_cpu = NULL;
 bool seguir_ejecutando = true;
 bool fue_exit = false;
+bool interrupcion_pendiente = false;
 
 int esperar_procesos_del_scheduler(int socket_scheduler){
-    int pid= recibir_operacion(socket_scheduler);
+    int op_code = recibir_operacion(socket_scheduler);
+    
+    // Purgamos las interrupciones fantasmas (el maldito 29)
+    while (op_code == FIN_QUANTUM || op_code == 29) {
+        log_warning(logger_cpu, "Interrupción fantasma purgada.");
+        op_code = recibir_operacion(socket_scheduler);
+    }
+
+    t_list* datos = recibir_paquete(socket_scheduler);
+    int* pid_ptr = list_get(datos, 0);
+    int pid = *pid_ptr;
+    
+    list_destroy_and_destroy_elements(datos, free);
     return pid;
 }
 
@@ -40,6 +53,12 @@ void actualizarContexto(t_contextoEjecucion* contexto, int socket_memory){
 }
 
 int check_interrupt(int socket_sc) {
+
+    if (interrupcion_pendiente) {
+        interrupcion_pendiente = false;
+        return FIN_QUANTUM;
+    }
+
     int interrupcion;
 
     if(recv(socket_sc ,&interrupcion, sizeof(int), MSG_DONTWAIT) > 0) {
@@ -179,10 +198,20 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
 
             mandar_syscall(socket_scheduler, paquete);
             
-            t_estado estado_recibido;
-            recv(socket_scheduler, &estado_recibido, sizeof(t_estado), MSG_WAITALL);
-
+            int op_recibido = recibir_operacion(socket_scheduler);
             
+            if (op_recibido == FIN_QUANTUM) {
+                log_warning(logger_cpu, "Llegó FIN_QUANTUM mientras esperaba MUTEX");
+                interrupcion_pendiente = true;
+                // Volvemos a leer para agarrar la verdadera respuesta del MUTEX
+                op_recibido = recibir_operacion(socket_scheduler);
+            }
+            
+            t_list* paquete_recibido = recibir_paquete(socket_scheduler);
+            int* estado_ptr = list_get(paquete_recibido, 0);
+            t_estado estado_recibido = *estado_ptr;
+            list_destroy_and_destroy_elements(paquete_recibido, free);
+
             if (estado_recibido == BLOCKED) { //corta la ejecucion                
                 finalizar_syscall_bloqueante(contexto, &pc_modificado, &seguir_ejecutando);
             } 

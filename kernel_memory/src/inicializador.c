@@ -9,7 +9,7 @@ char* LOG_LEVEL;
 int server_kernel_memory;
 char* SCRIPTS_BASEPATH;
 t_list* lista_procesos;
-pthread_mutex_t  mutex_procesos;
+pthread_mutex_t  mutex_procesos= PTHREAD_MUTEX_INITIALIZER;
 
 t_list*         lista_memory_sticks;
 pthread_mutex_t mutex_memoria;

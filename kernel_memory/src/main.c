@@ -216,13 +216,15 @@ void buscar_instruccion(int socket_cliente) {
 
     log_info(memory_logger, "Buscando proceso PID: %d PC: %d", valor_pid, valor_pc);
 
-    t_proceso* proceso = buscar_proceso(valor_pid);
+	pthread_mutex_lock(&mutex_procesos);
+    	t_proceso* proceso = buscar_proceso(valor_pid);
+	pthread_mutex_unlock(&mutex_procesos);
     if (proceso == NULL) {
         log_error(memory_logger, "Proceso NULL para PID %d", valor_pid);
         return;
     }
 
-    log_info(memory_logger, "Proceso encontrado, path: %s", proceso->path_instrucciones);
+    
 
     if (proceso->path_instrucciones == NULL) {
         log_error(memory_logger, "path_instrucciones es NULL para PID %d", valor_pid);
@@ -253,8 +255,9 @@ void obtener_contexto(int socket_cliente){
 
 	int* pid = list_get(datos,0);
 
-	t_proceso* proceso = buscar_proceso(*pid);
-
+	pthread_mutex_lock(&mutex_procesos);
+		t_proceso* proceso = buscar_proceso(*pid);
+	pthread_mutex_unlock(&mutex_procesos);
 	enviar_contexto(proceso->contexto, socket_cliente);
 
 	log_info(memory_logger, "## PID: %d - Contexto enviado", *pid);
@@ -263,9 +266,10 @@ void obtener_contexto(int socket_cliente){
 
 void actualizar_contexto(int socket_cliente){
 	t_contextoEjecucion* contexto_nuevo= recibir_contexto(socket_cliente);
-	
-	t_proceso* proceso1 = buscar_proceso(contexto_nuevo->pid);
 
+	pthread_mutex_lock(&mutex_procesos);
+		t_proceso* proceso1 = buscar_proceso(contexto_nuevo->pid);
+	pthread_mutex_unlock(&mutex_procesos);
 	memcpy(proceso1->contexto,contexto_nuevo,sizeof(t_contextoEjecucion));
 
 	log_info(memory_logger,"## PID: %d - Contexto actualizado", contexto_nuevo->pid);
@@ -273,7 +277,6 @@ void actualizar_contexto(int socket_cliente){
 }
 
 char* obtener_instruccion(char* path, int numero_linea){
-	log_info(memory_logger,"%s",path);
 	FILE* archivo = fopen(path, "r");
 	if (archivo == NULL){
 		log_error(memory_logger,"No se pudo abrir el archivo");
@@ -308,9 +311,7 @@ t_proceso* buscar_proceso(int pid_buscado){
 		return proceso->pid == pid_buscado;
 	}
 
-	//pthread_mutex_lock(&mutex_proceso); se utiliza semaforos?
-		t_proceso* resultado = list_find(lista_procesos, el_proceso);
-	//pthread_mutex_unlock(&mutex_proceso);
+	t_proceso* resultado = list_find(lista_procesos, el_proceso);
 
 	if(resultado==NULL){
 		log_error(memory_logger, "NO ENCONTRE PROCESO con PID %d", pid_buscado);
@@ -318,8 +319,6 @@ t_proceso* buscar_proceso(int pid_buscado){
 	}
 
 	return resultado;
-
-	//return list_find(lista_procesos, el_proceso);
 }
 
 void* atender_scheduler(void* socket){
@@ -342,17 +341,19 @@ void* atender_scheduler(void* socket){
 			
 			    char* path_completo =malloc(strlen(SCRIPTS_BASEPATH)+strlen(path_relativo) + 2);
 			    sprintf(path_completo, "%s/%s",SCRIPTS_BASEPATH,path_relativo);
-				log_info(memory_logger, "me llego este path: %s, y este pid: %d",path_completo,*pid);
 				t_proceso* nuevo_proceso = malloc(sizeof(t_proceso));
 			    nuevo_proceso->pid = *pid;
 			    nuevo_proceso->path_instrucciones = path_completo;
 			    nuevo_proceso->contexto = crear_contexto_vacio(*pid);
 				
 			    pthread_mutex_lock(&mutex_procesos);
-			    list_add(lista_procesos,nuevo_proceso);
+			    	list_add(lista_procesos,nuevo_proceso);
 			    pthread_mutex_unlock(&mutex_procesos);
 
 			    log_info(memory_logger,"## PID: %d - Proceso creado", *pid);
+
+				int ok = 1;
+    			send(socket_scheduler, &ok, sizeof(int), 0);	
 
 			    list_destroy_and_destroy_elements(datos,free);
 

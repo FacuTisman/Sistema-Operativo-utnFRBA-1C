@@ -36,6 +36,7 @@ typedef enum {
 extern t_log* logger_cpu;
 extern bool seguir_ejecutando;
 extern bool fue_exit;
+extern bool interrupcion_pendiente;
 
 void actualizarContexto(t_contextoEjecucion* contexto, int socket);
 
