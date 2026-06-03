@@ -60,10 +60,15 @@ int check_interrupt(int socket_sc) {
     }
 
     int interrupcion;
-
-    if(recv(socket_sc ,&interrupcion, sizeof(int), MSG_DONTWAIT) > 0) {
-
-        return interrupcion; // llegó una interrupción real
+    
+    if(recv(socket_sc, &interrupcion, sizeof(int), MSG_PEEK | MSG_DONTWAIT) > 0) {
+        
+        if (interrupcion == FIN_QUANTUM || interrupcion == 29) {
+            recv(socket_sc, &interrupcion, sizeof(int), MSG_DONTWAIT);
+            return interrupcion;
+        }
+        
+        return 0; 
     }
     return 0; // no había nada, no hay interrupción
 }
@@ -200,7 +205,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             
             int op_recibido = recibir_operacion(socket_scheduler);
             
-            if (op_recibido == FIN_QUANTUM) {
+            while (op_recibido == FIN_QUANTUM || op_recibido == FIN_QUANTUM) {
                 log_warning(logger_cpu, "Llegó FIN_QUANTUM mientras esperaba MUTEX");
                 interrupcion_pendiente = true;
                 // Volvemos a leer para agarrar la verdadera respuesta del MUTEX

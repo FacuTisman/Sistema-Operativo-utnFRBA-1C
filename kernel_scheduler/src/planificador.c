@@ -265,13 +265,13 @@ void* planificador_corto_plazo() {
 
 void* manejar_quantum(void* arg) {
     t_cpu* cpu = (t_cpu*) arg;
-
+    int pid = cpu->pid_ejecutandose;
     int ticket_esperado = cpu->id_rafaga;
 
     usleep(quantum_ms * 1000);
     
     pthread_mutex_lock(&mutex_cpus);
-    if (cpu->estado_ocupacion == 1 && cpu->id_rafaga == ticket_esperado) {
+    if (cpu->estado_ocupacion == 1 && cpu->id_rafaga == ticket_esperado && pid == cpu->pid_ejecutandose) {
         
         op_code interrupcion = FIN_QUANTUM;   
         send(cpu->socket_cpu, &interrupcion, sizeof(int), 0);

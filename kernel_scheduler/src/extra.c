@@ -135,10 +135,18 @@ void* atender_cpu(void* cpu_a_atender) {
             }
 
             case FIN_QUANTUM: {
-                t_list* datos = recibir_paquete(cpu->socket_cpu);
-                list_destroy_and_destroy_elements(datos, free);
-                log_info(scheduler_logger, "## (%d) - Desalojado por fin de quantum", proceso->pid);
+                t_list* datos = recibir_paquete(cpu->socket_cpu);                
+                int* pid = list_get(datos,0);
+                int pid_que_llega = *pid;
 
+                if (proceso == NULL || proceso->pid != pid_que_llega || proceso->estado != RUNNING) {
+                    log_warning(scheduler_logger, "FIN_QUANTUM ignorado. El proceso ya se bloqueó o terminó.");
+                    list_destroy_and_destroy_elements(datos, free);
+                    break;
+                }
+
+                log_info(scheduler_logger, "## (%d) - Desalojado por fin de quantum", *pid);
+                list_destroy_and_destroy_elements(datos, free);
                 cpu->estado_ocupacion = 0;
                 cpu->pid_ejecutandose = -1;
 
