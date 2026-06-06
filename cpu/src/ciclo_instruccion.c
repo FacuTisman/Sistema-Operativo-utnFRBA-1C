@@ -205,14 +205,48 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
 
             t_list* paquete_recibido = recibir_paquete(socket_memory);
 
-            uint32_t* valor_recibido = 0;
+            uint32_t valor_leido = *(uint32_t*) list_get(paquete_recibido, 0);
 
-            if (tam_registro)
+            list_destroy_and_destroy_elements(paquete_recibido, free);
 
+            asignar_registro(contexto, reg_datos, valor_leido);
+
+            log_info(logger_cpu, "PID: %d - MOV_IN - Dirección lógica: %u traducida a física: %u - Valor leído: %u",
+                    contexto->pid, dir_logica, dir_fisica, valor_leido);
 
             break;
 
         case MOV_OUT:
+
+            char* reg_datos = partes[1];
+            
+            uint32_t dir_logica = contexto->registros.SI; // Tomamos la dirección lógica que está en SI
+            uint32_t tam_regisro = obtener_tamanio_registro(reg_datos);
+            uint32_t valor_a_escribir = obtener_registro(contexto, reg_datos);
+
+            uint32_t dir_fisica;
+
+            bool dir_valida = traducir_direccion_mmu(contexto, dir_logica, tam_regisro, &dir_fisica);
+            if (!dir_valida) {
+                enviar_a_scheduler(contexto->pid, SEG_FAULT, socket_scheduler);
+                seguir_ejecutando = false;
+                break;
+            }
+
+            t_paquete* paquete = crear_paquete(ESCRIBIR_MEMORIA);
+
+            agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
+            agregar_a_paquete(paquete, &valor_a_escribir, sizeof(uint32_t));
+            agregar_a_paquete(paquete, &tam_regisro, sizeof(uint32_t));
+
+            recibir_operacion(socket_memory);
+            
+            t_list* paquete_recibido = recibir_paquete(socket_memory);
+            int* resultado= list_get(paquete_recibido, 0);
+            list_destroy_and_destroy_elements(paquete_recibido, free);
+            //CONTINUAR CON LA LOGICA DE VER SI SE ESCRIBIO BIEN O NO, POR AHORA ASUMIMOS QUE SI
+            
+
             break;
         
         case MUTEX_CREATE: {
