@@ -5,6 +5,7 @@ t_log* logger_cpu = NULL;
 bool seguir_ejecutando = true;
 bool fue_exit = false;
 bool interrupcion_pendiente = false;
+uint32_t tamanio_segmento_max = 4096; // 
 
 int esperar_procesos_del_scheduler(int socket_scheduler){
     int op_code = recibir_operacion(socket_scheduler);
@@ -177,6 +178,24 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             break;
             
         case MOV_IN:
+            char* reg_datos = partes[1];
+
+            uint32_t dir_logica = contexto->registros.SI; // Tomamos la dirección lógica que está en SI
+            uint32_t tam_regisro = obtener_tamanio_registro(reg_datos); // Obtenemos el tamaño del registro al que vamos a escribir
+
+            uint32_t dir_fisica;
+
+            bool dir_valida = traducir_direccion_mmu(contexto, dir_logica, tam_regisro, &dir_fisica);
+
+            if (!dir_valida) {
+                enviar_a_scheduler(contexto->pid, SEG_FAULT, socket_scheduler);
+                seguir_ejecutando = false;
+                break;
+            }
+
+             // Si la dirección es válida, procedemos a leer de memoria
+
+
             break;
 
         case MOV_OUT:
@@ -466,4 +485,48 @@ void finalizar_syscall_bloqueante(t_contextoEjecucion* contexto, bool* pc_modifi
     contexto->PC++;
     *pc_modificado = true;
     *seguir_ejecutando = false;
+}
+
+
+bool traducir_direccion_mmu(t_contextoEjecucion* contexto, uint32_t dir_logica, uint32_t tamanio, uint32_t* dir_fisica){
+
+    uint32_t num_segmento = dir_logica / tamanio_segmento_max; // división entera para obtener el número de segmento
+    uint32_t offset = dir_logica % tamanio_segmento_max; // el resto es el offset dentro del 
+    
+    if (num_segmento >= list_size(contexto->tabla_segmentos)) {
+    log_error(logger_cpu, "PID: %d - SEG_FAULT - Segmento inexistente: %u",contexto->pid, num_segmento);
+    return false;
+    }
+
+    t_segmento* segmento = list_get(contexto->tabla_segmentos, num_segmento);
+
+    if (offset + tamanio > segmento->limite) {
+    log_error(logger_cpu, "PID: %d - SEG_FAULT - Offset: %u - Tamaño: %u - Límite: %u",contexto->pid, offset, tamanio, segmento->limite);
+    return false;
+    }
+
+    *dir_fisica = segmento->base + offset;
+
+    log_info(logger_cpu,
+             "PID: %d - MMU - Dir lógica: %u - Segmento: %u - Desplazamiento: %u - Dir física: %u",
+             contexto->pid,
+             dir_logica,
+             num_segmento,
+             offset,
+             *dir_fisica);
+
+    return true;
+}
+
+uint32_t obtener_tamanio_registro(const char* registro) {
+
+    if (strcmp(registro, "AX") == 0 || strcmp(registro, "BX") == 0 || strcmp(registro, "CX") == 0 || strcmp(registro, "DX") == 0) {
+        return sizeof(uint8_t); // Registros de 8 bits
+    }
+    if (strcmp(registro, "EAX") == 0 || strcmp(registro, "EBX") == 0 || strcmp(registro, "ECX") == 0 || strcmp(registro, "EDX") == 0 || strcmp(registro, "SI") == 0 || strcmp(registro, "DI") == 0) {
+        return sizeof(uint32_t); // Registros de 32 bits
+    }
+
+    log_error(logger_cpu, "Registro desconocido: %s", registro);
+    return 0; // registro desconocido
 }

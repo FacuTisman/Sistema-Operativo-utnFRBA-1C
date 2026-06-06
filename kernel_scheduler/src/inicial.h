@@ -23,6 +23,7 @@ typedef struct{
 	int prioridad;
 	int socket_cpu;
 	char* path_instrucciones; //achivo de pseudocodigo
+    int cantidad_bloqueos;
 }t_pcb;
 
 typedef struct 

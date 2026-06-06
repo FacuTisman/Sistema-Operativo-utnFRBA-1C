@@ -57,11 +57,10 @@ void *atender_cliente(void* socket){
 
 			break;
 		case MEMORY_STICK:
-		/*
+
 			uint32_t tamanio;
             recv(socket_cliente, &tamanio, sizeof(uint32_t), MSG_WAITALL);
 		
-
 			uint32_t offset =0;
 			if(list_size(lista_memory_stick) >0){
 				t_memory_stick* ultimo = list_get(lista_memory_stick,list_size(lista_memory_stick)-1);
@@ -81,8 +80,6 @@ void *atender_cliente(void* socket){
 			log_info(memory_logger,"## Memory Stick de <TAMANIO> bytes Conectada");
 						
 			//me falta notificar al scheduler, lo hago mas tarde
-			*/
-
 
 			break;
 		case SWAP:
@@ -111,7 +108,7 @@ void *atender_cliente(void* socket){
 	
 	return EXIT_SUCCESS;
 }
-/*
+
 t_hueco_libre* seleccionar_hueco(uint32_t tamanio){
 
 	t_hueco_libre* elegido = NULL;
@@ -130,41 +127,148 @@ t_hueco_libre* seleccionar_hueco(uint32_t tamanio){
 		//Si es el agoritmo best daria el mas chico
 		//hueco libre mas pequeño que sea suficiente
 		//aumenta la fragmentación externa
-		if(es_best && (elemento->tamanio < elegido->tamanio )) elegido = h; 
+		if(es_best && (elemento->tamanio < elegido->tamanio )) elegido = elemento; 
 		//claramente si no lo es, usa el worst 
 		//hueco libre mas grande disponible
 		//utiliza los huecos de espacio mas grandes
-		if(!es_best && (elemento->tamanio < elegido->tamanio)) elegido =h; // 
+		if(!es_best && (elemento->tamanio < elegido->tamanio)) elegido = elemento; // 
 	}
 
 	return elegido;
 }
 
-int crear_segemento(int pid, int id_segmento, uint32_t tamanio){
-	//jajja
+//Creación de segmento
+/*
+	crear un segmento de kernel memory, recibe el PID del proceso, un ID de segmento y 
+	el tamaño que debe tener el nuevo segmento
+	... tiene muchos matices
+
+*/
+
+
+int crear_segmento(int pid, int id_segmento, uint32_t tamanio){
+	
+	if(tamanio > (uint32_t)SEGMENT_MAX_SIZE){
+		log_error(memory_logger,"...");
+
+		return -1;
+	}
+
+	t_hueco_libre* huecoLibre = seleccionar_hueco(tamanio);
+
+	t_segmento* segmento = malloc(sizeof(t_segmento));
+	segmento->id_segmento = id_segmento;
+	segmento->base = huecoLibre->base;
+	segmento->limite = tamanio;
+
+	//eliminar hueco disponible de la lista de huecos libres
+	//Es cuando el tamaño del hueco libre es ocupado por todo el tamaño del segmento
+	if(huecoLibre->tamanio == tamanio){
+		
+		bool ese_hueco(void* elemento ){
+			return elemento == huecoLibre;
+		}
+
+		list_remove_and_destroy_by_condition(lista_huecos_libres,ese_hueco,free);
+	}else {
+		//el hueco es mas grande, se achica el hueco
+
+		huecoLibre->base +=tamanio;
+		huecoLibre->tamanio -=tamanio;
+	}
+
+	t_proceso* proceso = buscar_proceso(pid);
+
+	//agregar el segmento a la tabla del proceso
+	list_add(proceso->contexto->tabla_segmentos,seg);
+
+	log_info(memory_logger,"...",);
+
+
+	return 0;
+
 }
 
 
-t_proceso* buscar_proceso(int pid_buscado){
+//Eliminacion de segmento
+/*
+	Se recibe como paraemtro el PiD y el ID del segmento a eliminar
+	Se eliminar dicha entrada en la tabla de segmentos del proceso
+	Se marca como espacio libre en la memoria
+*/
+
+int elimnar_segmento(int pid, int id_segmento){
+
+	t_proceso* proceso = buscar_proceso(pid);
+
+	t_segmento* seg = NULL;
+
+	bool mismo_seg(void* elemento){
+		return ((t_segmento*)elemento)->id_segmento == id_segmento;
+	}
+
+	seg = list_remove_by_condition(proceso->contexto->tabla_segmentos,mismo_seg);
+
+	//stick donde se encuentra
+	int id_stick;
+
+	for(int i=0; i<list_size(lista_memory_stick);i++){
 	
-	bool el_proceso(void* elemento){
-		t_proceso* proceso = (t_proceso*) elemento;
-		return proceso->pid == pid_buscado;
+		t_memory_stick* stick=list_get(lista_memory_stick,i);
+		
+		//if(seg->)
 	}
 
-	//pthread_mutex_lock(&mutex_proceso); se utiliza semaforos?
-		t_proceso* resultado = list_find(lista_procesos, el_proceso);
-	//pthread_mutex_unlock(&mutex_proceso);
 
-	if(resultado==NULL){
-		log_error(memory_logger, "NO ENCONTRE PROCESO con PID %d", pid_buscado);
-    	return NULL;	
-	}
+}
 
-	return resultado;
+//Suspension de proceso
+/*
+	Se deben mover todo los segmentos  de la memoria stick a bloques dentro del modulo SWAp
+	Se mueve de a 1 segmento y se libera la memoria una vez que el mismo se encuentre copiada
 
-	//return list_find(lista_procesos, el_proceso);
-} */
+	... criterios de movimiento de cada segmentos 
+
+*/
+
+//Finalizacion de proceos
+/*
+	Esta operacion se utiliza para finalizar el proceso
+	Se recibe un PID y se libera todo los segmentos asociados al proceso
+	y todas las estructuras asociadas al mismo
+
+*/
+
+//lectura de datos
+/*
+	Va a estar asociada a un pedido directo de scheduler
+	va a oficar de intermedario entre la IO de tipo STDOUT y el Memory
+	pidiendole los bytes determinados que se encuentra almacenada en uno o varios memory stick
+
+	se recibe como parametros
+	*direccion fisica y tamaño a leer
+
+	Se necesita una traducción de la dirección logica a fisica 
+
+
+*/
+
+//Escritura de datos
+/*
+	va a estar asociada a un pedido directo kernel scheduler
+	que comienza la IO de tipo STDIN
+
+	pidiendole que escriba una serie de bytes en uno o varios memory stick
+
+	recibe una direccion fisica y una cantidad de bytes a escribir
+
+	se necesita la traducción de la dirección logica a fisica 
+
+*/
+
+
+
+
 
 
 void* atender_cpu(void* socket){
@@ -383,7 +487,7 @@ void* atender_scheduler(void* socket){
 			}
 
 			case CREAR_SEGMENTO:
-				/*
+				
 				t_list* datos =recibir_paquete(socket_scheduler);
 
 				int* pid = list_get(datos,0);
@@ -391,7 +495,7 @@ void* atender_scheduler(void* socket){
 				uint32_t* tamanio = list_get(datos, 2);
 
 				//mas jaja, falta crearlo  
-				int resultado = crear_segemento(*pid, *id_segemento,*tamanio);
+				int resultado = crear_segmento(*pid, *id_segmento,*tamanio);
 
 				list_destroy_and_destroy_elements(datos,free);
 
@@ -399,7 +503,6 @@ void* atender_scheduler(void* socket){
 				agregar_a_paquete(respuesta, &resultado, sizeof(int));
 				enviar_paquete(respuesta, socket_scheduler);
 				eliminar_paquete(respuesta);
-*/
 
 				break;
 			case ELIMINAR_SEGMENTO:
@@ -459,65 +562,4 @@ t_contextoEjecucion* crear_contexto_vacio(int pid_nuevo){
 	debera crear el contexto de ejecución del proceso, inicializando los registro en 0
 
 */
-
-//Creación de segmento
-/*
-	crear un segmento de kernel memory, recibe el PID del proceso, un ID de segmento y 
-	el tamaño que debe tener el nuevo segmento
-	... tiene muchos matices
-
-*/
-
-//Eliminacion de segmento
-/*
-	Se recibe como paraemtro el PiD y el ID del segmento a eliminar
-	Se eliminar dicha entrada en la tabla de segmentos del proceso
-	Se marca como espacio libre en la memoria
-*/
-
-//Suspension de proceso
-/*
-	Se deben mover todo los segmentos  de la memoria stick a bloques dentro del modulo SWAp
-	Se mueve de a 1 segmento y se libera la memoria una vez que el mismo se encuentre copiada
-
-	... criterios de movimiento de cada segmentos 
-
-*/
-
-//Finalizacion de proceos
-/*
-	Esta operacion se utiliza para finalizar el proceso
-	Se recibe un PID y se libera todo los segmentos asociados al proceso
-	y todas las estructuras asociadas al mismo
-
-
-*/
-
-//lectura de datos
-/*
-	Va a estar asociada a un pedido directo de scheduler
-	va a oficar de intermedario entre la IO de tipo STDOUT y el Memory
-	pidiendole los bytes determinados que se encuentra almacenada en uno o varios memory stick
-
-	se recibe como parametros
-	*direccion logica y tamaño a leer
-
-	Se necesita una traducción de la dirección logica a fisica 
-
-
-*/
-
-//Escritura de datos
-/*
-	va a estar asociada a un pedido directo kernel scheduler
-	que comienza la IO de tipo STDIN
-
-	pidiendole que escriba una serie de bytes en uno o varios memory stick
-
-	recibe una direccion logica y una cantidad de bytes a escribir
-
-	se necesita la traducción de la dirección logica a fisica 
-
-*/
-
 

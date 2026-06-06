@@ -7,16 +7,17 @@ t_list *lista_blocked = NULL;
 t_queue *cola_blocked_susp = NULL;
 t_queue *cola_ready_susp = NULL;
 t_queue **array_cmn = NULL;
-
+t_queue *cola_entrada_blocked=NULL;
  
 
 sem_t sem_hay_proceso_en_new;
 sem_t sem_cpu_libre;
 sem_t sem_hay_proceso_en_ready;   
+sem_t sem_hay_proceso_en_blocked;
 
-
-char* algoritmo_actual;     
+char* algoritmo_actual;
 int quantum_ms; 
+int suspension_timeout;
 
 t_list* lista_cpus;
 t_list* lista_ios;
@@ -32,6 +33,7 @@ pthread_mutex_t mutex_block = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_block_susp = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_running = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t* array_mutex_cmn=NULL;
+pthread_mutex_t mutex_entrada_blocked= PTHREAD_MUTEX_INITIALIZER;
 
 char** algoritmos_colas;
 int cantidad_colas;
@@ -147,11 +149,14 @@ void inicializar_planificadores(void){
     lista_blocked      = list_create();
     cola_blocked_susp = queue_create();
     cola_ready_susp   = queue_create();
+    cola_entrada_blocked = queue_create();
     
     algoritmo_actual = config_get_string_value(scheduler_config,"PLANIFICATION_ALGORITHM");  
+    suspension_timeout = config_get_int_value(scheduler_config,"SUSPENSION_TIMEOT");
     if(strcmp(algoritmo_actual, "RR") == 0){   
         quantum_ms = config_get_int_value(scheduler_config,"RR_QUANTUM"); 
     }
+
     else if(strcmp(algoritmo_actual,"CMN")==0){
         algoritmos_colas=config_get_array_value(scheduler_config,"QUEUES_ALGORITHMS");
         cantidad_colas = calcular_numero_colas(algoritmos_colas);
@@ -170,9 +175,10 @@ void inicializar_planificadores(void){
     sem_init(&sem_hay_proceso_en_new, 0, 0);
     sem_init(&sem_cpu_libre,          0, 0); 
     sem_init(&sem_hay_proceso_en_ready, 0, 0);
+    sem_init(&sem_hay_proceso_en_blocked, 0, 0);
 
     iniciar_planificador_LP();
-    //iniciar_planificador_MP();
+    iniciar_planificador_MP();
     iniciar_planificador_CP();
 }
 
@@ -263,6 +269,45 @@ void* planificador_corto_plazo() {
         }
     }
 
+void* iniciar_planificador_MP(){
+    pthread_t hilo_medio_plazo;
+    pthread_create(&hilo_medio_plazo, NULL, planificador_mediano_plazo, NULL);
+    pthread_detach(hilo_medio_plazo);
+    }
+    
+void* planificador_mediano_plazo(){
+
+    while(1){
+        sem_wait(&sem_hay_proceso_en_blocked);
+
+        pthread_mutex_lock(&mutex_entrada_blocked); 
+            t_pcb* proceso = queue_pop(cola_entrada_blocked);
+        pthread_mutex_unlock(&mutex_entrada_blocked);
+        
+        
+        pthread_t hilo_tiempo_en_blocked;
+
+        pthread_create(&hilo_tiempo_en_blocked, NULL, hilo_tiempo_en_blocked, (void*)proceso);
+    }
+        //fijarse si hay estado en block
+        //si sigue en block despues de X tiempo, cambiar_estado a susp_blocked
+}
+
+void* hilo_tiempo_en_blocked(void* arg){
+    t_pcb* proceso = (t_pcb*) arg;
+    int cant_bloqueos = proceso->cantidad_bloqueos;
+    
+    usleep(suspension_timeout * 1000)
+    
+    pthread_mutex_lock(&mutex_block);
+    if(proceso-> estado == BLOCKED && cant_bloqueos == proceso->cant_bloqueos){
+        cambiar_estado(proceso, SUSP_BLOCKED);
+    }
+    pthread_mutex_unlock(&mutex_block);
+
+}
+    
+
 void* manejar_quantum(void* arg) {
     t_cpu* cpu = (t_cpu*) arg;
     int pid = cpu->pid_ejecutandose;
@@ -335,6 +380,12 @@ void cambiar_estado(t_pcb *proceso, t_estado nuevo_estado)
                 pthread_mutex_lock(&mutex_block);
                     list_add(lista_blocked,proceso);
                 pthread_mutex_unlock(&mutex_block);
+                
+                pthread_mutex_lock(&mutex_entrada_blocked);
+                    queue_push(cola_entrada_blocked, proceso);
+                pthread_mutex_unlock(&mutex_entrada_blocked);
+
+                sem_post(&sem_hay_proceso_en_blocked);
             }
             else{ //se va a ready
                 if(cola_destino == NULL){

@@ -16,6 +16,7 @@ extern t_list* lista_blocked;
 extern t_queue* cola_blocked_susp;
 extern t_queue* cola_ready_susp;
 extern t_queue **array_cmn;
+extern t_queue* cola_entrada_blocked;
 
 extern pthread_mutex_t mutex_new;
 extern pthread_mutex_t mutex_ready;
@@ -24,12 +25,14 @@ extern pthread_mutex_t mutex_block;
 extern pthread_mutex_t mutex_block_susp;
 extern pthread_mutex_t mutex_running;
 extern pthread_mutex_t* array_mutex_cmn;
+extern pthread_mutex_t mutex_entrada_blocked;
 
 extern pthread_mutex_t mutex_lista_mutex;
 extern pthread_mutex_t mutex_cpus;
 
 extern sem_t sem_hay_proceso_en_new;
 extern sem_t sem_cpu_libre;
+extern sem_t sem_hay_proceso_en_blocked;
 
 extern t_list* lista_cpus;
 
@@ -37,6 +40,7 @@ extern t_list* lista_cpus;
 extern sem_t sem_hay_proceso_en_ready;
 extern char* algoritmo_actual;        
 extern int quantum_ms;     
+extern int suspension_timeout;
 
 extern t_list* lista_ios;
 extern pthread_mutex_t mutex_ios;
@@ -76,6 +80,13 @@ void iniciar_planificador_CP();
         t_pcb*   proceso_dueño;   // quién lo tiene tomado ahora (herencia de prioridades)
         t_queue* cola_espera;     // procesos bloqueados esperando este mutex
     } t_mutex_simulado;
+
+//     typedef struct {
+//     t_pcb* proceso;
+//     int    timeout_ms;
+// } t_args_suspension; 
+
+
 
 extern t_list*          lista_mutex;
 extern pthread_mutex_t  mutex_lista_mutex; // para proteger la lista

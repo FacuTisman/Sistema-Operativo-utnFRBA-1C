@@ -21,6 +21,7 @@ void crear_proceso(char* path, int prioridad){
     proceso->prioridad=prioridad; //la syscall INIT_PROC tiene la prio 
     proceso->socket_cpu= -1; //todavia no esta conectado
     proceso->estado=NEW;
+    proceso->cantidad_bloqueos=0;
 
     log_info(scheduler_logger,
             "## (%d) Se crea el proceso - Estado: NEW", proceso->pid);

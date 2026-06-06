@@ -13,10 +13,8 @@ int main(int argc, char* argv[]) {
     char* ip_memory = config_get_string_value(config,"IP_MEMORY");
     char *puerto_kernel_memory= config_get_string_value(config,"PUERTO_MEMORY");
     int conexion = crear_conexion(ip_memory,puerto_kernel_memory,MEMORY_STICK);
-
+	
     log_info(logger,"Conectado al kernel memory");
-    
-    enviar_mensaje(MENSAJE,"Hola desde stick", conexion);
 
     //Servidor
     char* puerto_escucha= config_get_string_value(config,"PUERTO_ESCUCHA");
