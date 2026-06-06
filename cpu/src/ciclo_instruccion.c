@@ -178,6 +178,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             break;
             
         case MOV_IN:
+            op_code cod_op = LEER_MEMORIA; // O ESCRIBIR_MEMORIA, depende de la lógica que quieran implementar para el MOV_IN/MOV_OUT
             char* reg_datos = partes[1];
 
             uint32_t dir_logica = contexto->registros.SI; // Tomamos la dirección lógica que está en SI
@@ -193,7 +194,20 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
                 break;
             }
 
-             // Si la dirección es válida, procedemos a leer de memoria
+            t_paquete* paquete = crear_paquete(cod_op); 
+            agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
+            agregar_a_paquete(paquete, &tamanio,    sizeof(uint32_t));
+
+            enviar_paquete(paquete, socket_memory);
+            eliminar_paquete(paquete);
+
+            recibir_operacion(socket_memory);
+
+            t_list* paquete_recibido = recibir_paquete(socket_memory);
+
+            uint32_t* valor_recibido = 0;
+
+            if (tam_registro)
 
 
             break;
@@ -530,3 +544,4 @@ uint32_t obtener_tamanio_registro(const char* registro) {
     log_error(logger_cpu, "Registro desconocido: %s", registro);
     return 0; // registro desconocido
 }
+

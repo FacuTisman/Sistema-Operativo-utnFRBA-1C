@@ -241,10 +241,12 @@ void* planificador_corto_plazo() {
 
         // Mandar proceso a la CPU
         cambiar_estado(proceso, RUNNING);
-        cpu->estado_ocupacion = 1; 
-        cpu->pid_ejecutandose = proceso->pid;
-        cpu->id_rafaga++;
-
+        
+        pthread_mutex_lock(&mutex_cpus);
+            cpu->estado_ocupacion = 1; 
+            cpu->pid_ejecutandose = proceso->pid;
+            cpu->id_rafaga++;
+        pthread_mutex_unlock(&mutex_cpus);
 
         char* algoritmo_cola_actual;
 
@@ -273,6 +275,10 @@ void* iniciar_planificador_MP(){
     pthread_t hilo_medio_plazo;
     pthread_create(&hilo_medio_plazo, NULL, planificador_mediano_plazo, NULL);
     pthread_detach(hilo_medio_plazo);
+
+    pthread_t hilo_manejar_susp_block;
+    pthread_create(&hilo_manejar_susp_block, NULL,manejar_susp_block, NULL);
+    pthread_detach(hilo_manejar_susp_block);
     }
     
 void* planificador_mediano_plazo(){
@@ -282,12 +288,13 @@ void* planificador_mediano_plazo(){
 
         pthread_mutex_lock(&mutex_entrada_blocked); 
             t_pcb* proceso = queue_pop(cola_entrada_blocked);
+            proceso->cantidad_bloqueos++;
         pthread_mutex_unlock(&mutex_entrada_blocked);
-        
-        
+
         pthread_t hilo_tiempo_en_blocked;
 
         pthread_create(&hilo_tiempo_en_blocked, NULL, hilo_tiempo_en_blocked, (void*)proceso);
+        pthread_detach(hilo_tiempo_en_blocked);
     }
         //fijarse si hay estado en block
         //si sigue en block despues de X tiempo, cambiar_estado a susp_blocked
@@ -306,7 +313,10 @@ void* hilo_tiempo_en_blocked(void* arg){
     pthread_mutex_unlock(&mutex_block);
 
 }
+
+void* manejar_susp_block(){
     
+}
 
 void* manejar_quantum(void* arg) {
     t_cpu* cpu = (t_cpu*) arg;
@@ -382,9 +392,9 @@ void cambiar_estado(t_pcb *proceso, t_estado nuevo_estado)
                 pthread_mutex_unlock(&mutex_block);
                 
                 pthread_mutex_lock(&mutex_entrada_blocked);
-                    queue_push(cola_entrada_blocked, proceso);
+                    queue_push(cola_entrada_blocked, proceso);                    
                 pthread_mutex_unlock(&mutex_entrada_blocked);
-
+                
                 sem_post(&sem_hay_proceso_en_blocked);
             }
             else{ //se va a ready
