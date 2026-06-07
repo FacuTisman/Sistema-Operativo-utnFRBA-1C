@@ -42,8 +42,8 @@ extern char* algoritmo_actual;
 extern int quantum_ms;     
 extern int suspension_timeout;
 
-extern t_list* lista_ios;
-extern pthread_mutex_t mutex_ios;
+extern t_list* lista_tipos_io;
+extern pthread_mutex_t mutex_lista_tipos;
 
 void manejar_io(t_pcb* proceso, char* tipo_io, int param);
 void* hilo_atender_io(void* arg);
@@ -70,32 +70,38 @@ void iniciar_planificador_CP();
 
 //ESTRUCTURAS PARA SYSCALLS
     // Estructura para pasarle datos al hilo de IO
-    typedef struct {
-        t_pcb* proceso;
-        t_io*  io;
-        int    param;   // milisegundos para SLEEP, tamaño para STDIN/STDOUT
-        char* tipo_io_a_buscar;
-    } t_args_io;
 
-    typedef struct {
-        char*    nombre;          // "mutex_archivo", "mutex_1", etc.
-        int      tomado;          // 0 = libre, 1 = tomado
-        t_pcb*   proceso_dueño;   // quién lo tiene tomado ahora (herencia de prioridades)
-        t_queue* cola_espera;     // procesos bloqueados esperando este mutex
-    } t_mutex_simulado;
+typedef struct {
+    t_pcb* proceso;
+    int    param;   
+} t_args_io;
+
+typedef struct {
+    char* tipo;                    // Ej: "SLEEP"
+    t_queue* cola_espera;          // Fila única
+    sem_t sem_peticiones;          // Semáforo contador
+    pthread_mutex_t mutex_cola;    // Protege la fila
+} t_io_manager;
+
+typedef struct {
+    int socket_io;
+    char* tipo;
+    t_io_manager* manager_tipo;    //van a haber 3 managers, 1 para SLEEP, 1 para STDIN y otro para STDOUT
+} t_io;
+typedef struct {
+    char*    nombre;          // "mutex_archivo", "mutex_1", etc.
+    int      tomado;          // 0 = libre, 1 = tomado
+    t_pcb*   proceso_dueño;   // quién lo tiene tomado ahora (herencia de prioridades)
+    t_queue* cola_espera;     // procesos bloqueados esperando este mutex
+} t_mutex_simulado;
 
 //     typedef struct {
 //     t_pcb* proceso;
 //     int    timeout_ms;
 // } t_args_suspension; 
 
-
-
 extern t_list*          lista_mutex;
 extern pthread_mutex_t  mutex_lista_mutex; // para proteger la lista
-
-extern pthread_cond_t  cond_nueva_io;   //para dormir hilos si no hay IO's
-extern pthread_mutex_t mutex_cond_io; 
 
 void syscall_mutex_create(char* nombre);
 void syscall_mutex_lock(t_pcb* proceso, char* nombre);

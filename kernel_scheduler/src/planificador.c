@@ -20,7 +20,8 @@ int quantum_ms;
 int suspension_timeout;
 
 t_list* lista_cpus;
-t_list* lista_ios;
+t_list* lista_tipos_io;
+pthread_mutex_t mutex_lista_tipos = PTHREAD_MUTEX_INITIALIZER;
 t_list* lista_mutex;
 
 pthread_mutex_t mutex_ios = PTHREAD_MUTEX_INITIALIZER;
@@ -152,7 +153,7 @@ void inicializar_planificadores(void){
     cola_entrada_blocked = queue_create();
     
     algoritmo_actual = config_get_string_value(scheduler_config,"PLANIFICATION_ALGORITHM");  
-    suspension_timeout = config_get_int_value(scheduler_config,"SUSPENSION_TIMEOT");
+    suspension_timeout = config_get_int_value(scheduler_config,"SUSPENSION_TIMEOUT");
     if(strcmp(algoritmo_actual, "RR") == 0){   
         quantum_ms = config_get_int_value(scheduler_config,"RR_QUANTUM"); 
     }
@@ -169,7 +170,7 @@ void inicializar_planificadores(void){
         }
     }
     lista_cpus = list_create();
-    lista_ios = list_create();
+    lista_tipos_io = list_create();
     lista_mutex = list_create();
 
     sem_init(&sem_hay_proceso_en_new, 0, 0);
@@ -272,17 +273,17 @@ void* planificador_corto_plazo() {
     }
 
 void iniciar_planificador_MP(){
-    pthread_t hilo_medio_plazo;
+/*    pthread_t hilo_medio_plazo;
     pthread_create(&hilo_medio_plazo, NULL, planificador_mediano_plazo, NULL);
     pthread_detach(hilo_medio_plazo);
 
     pthread_t hilo_manejar_susp_block;
     pthread_create(&hilo_manejar_susp_block, NULL,manejar_susp_block, NULL);
-    pthread_detach(hilo_manejar_susp_block);
+    pthread_detach(hilo_manejar_susp_block); */
     }
     
 void* planificador_mediano_plazo(){
-
+/*
     while(1){
         sem_wait(&sem_hay_proceso_en_blocked);
 
@@ -295,12 +296,14 @@ void* planificador_mediano_plazo(){
 
         pthread_create(&hilo_tiempo_en_blocked, NULL, (void*)hilo_tiempo_en_blocked, (void*)proceso);
         pthread_detach(hilo_tiempo_en_blocked);
-    }
+    }*/
         //fijarse si hay estado en block
         //si sigue en block despues de X tiempo, cambiar_estado a susp_blocked
+    return NULL;
 }
 
 void* hilo_tiempo_en_blocked(void* arg){
+    /*
     t_pcb* proceso = (t_pcb*) arg;
     int cant_bloqueos = proceso->cantidad_bloqueos;
     
@@ -311,12 +314,15 @@ void* hilo_tiempo_en_blocked(void* arg){
         cambiar_estado(proceso, SUSP_BLOCKED);
     }
     pthread_mutex_unlock(&mutex_block);
-    
+    */
     return NULL;
+    
 }
 
 void* manejar_susp_block(void* arg){
+    
     return NULL;
+    
 }
 
 void* manejar_quantum(void* arg) {
@@ -530,21 +536,40 @@ t_cpu* obtener_cpu_libre(){
 }
 
 void manejar_io(t_pcb* proceso, char* tipo_io, int param) {
-
     cambiar_estado(proceso, BLOCKED);
-    
     log_info(scheduler_logger, "## (%d) - Solicitó syscall: %s", proceso->pid, tipo_io);
 
-    // 3. CREO UNA IO, sin referencia
-    t_args_io* args = malloc(sizeof(t_args_io));
-    args->proceso = proceso;
-    args->io      = NULL;
-    args->param   = param;
-    args->tipo_io_a_buscar=tipo_io;
+    // 1. Buscar si existe el mostrador de este tipo
+    bool mismo_tipo(void* elemento) {
+        return strcmp(((t_io_manager*)elemento)->tipo, tipo_io) == 0;
+    }
+    
+    pthread_mutex_lock(&mutex_lista_tipos);
+    t_io_manager* manager = list_find(lista_tipos_io, mismo_tipo);
+    
 
-    pthread_t hilo;
-    pthread_create(&hilo, NULL, hilo_atender_io, args);
-    pthread_detach(hilo);
+    if (manager == NULL) {
+        log_warning(scheduler_logger, "Aún no hay IO de tipo %s. Creando mostrador de espera...", tipo_io);
+        manager = malloc(sizeof(t_io_manager));
+        manager->tipo = strdup(tipo_io);
+        manager->cola_espera = queue_create();
+        sem_init(&manager->sem_peticiones, 0, 0);
+        pthread_mutex_init(&manager->mutex_cola, NULL);
+        list_add(lista_tipos_io, manager);
+    }
+    pthread_mutex_unlock(&mutex_lista_tipos);
+
+
+    t_args_io* peticion = malloc(sizeof(t_args_io));
+    peticion->proceso = proceso;
+    peticion->param   = param;
+
+    
+    pthread_mutex_lock(&manager->mutex_cola);
+        queue_push(manager->cola_espera, peticion);
+    pthread_mutex_unlock(&manager->mutex_cola);
+
+    sem_post(&manager->sem_peticiones);
 }
 
 t_pcb* buscar_proceso_por_pid(int pid) {

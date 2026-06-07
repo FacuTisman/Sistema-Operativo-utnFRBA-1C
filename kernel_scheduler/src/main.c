@@ -83,23 +83,38 @@ void *atender_cliente(void* socket){
     
 			break;
 
-		case IO:
-    		char* tipo_io = recibir_string(socket_cliente);
-    		log_info(scheduler_logger, "## IO conectada - Tipo: %s", tipo_io);
-			
-    		t_io* io_nueva = malloc(sizeof(t_io));
-    		io_nueva->socket_io = socket_cliente;
-    		io_nueva->tipo = tipo_io;
-			io_nueva->esta_ocupada=0;
-			
-    		pthread_mutex_lock(&mutex_ios);
-        		list_add(lista_ios, io_nueva);
-    		pthread_mutex_unlock(&mutex_ios);
+		case IO: {
+            char* tipo_io = recibir_string(socket_cliente);
+            log_info(scheduler_logger, "## IO conectada - Tipo: %s", tipo_io);
+            
+            pthread_mutex_lock(&mutex_lista_tipos);
+            bool mismo_tipo(void* elem) { 
+                return strcmp(((t_io_manager*)elem)->tipo, tipo_io) == 0; 
+            }
+            t_io_manager* manager = list_find(lista_tipos_io, mismo_tipo);
+            
+            if (manager == NULL) {
+                manager = malloc(sizeof(t_io_manager));
+                manager->tipo = strdup(tipo_io);
+                manager->cola_espera = queue_create();
+                sem_init(&manager->sem_peticiones, 0, 0);
+                pthread_mutex_init(&manager->mutex_cola, NULL);
+                list_add(lista_tipos_io, manager);
+            }
+            pthread_mutex_unlock(&mutex_lista_tipos);
 
-			pthread_mutex_lock(&mutex_cond_io);
-        		pthread_cond_signal(&cond_nueva_io); 
-    		pthread_mutex_unlock(&mutex_cond_io);
-    		break;
+            
+            t_io* io_nueva = malloc(sizeof(t_io));
+            io_nueva->socket_io = socket_cliente;
+            io_nueva->tipo = strdup(tipo_io);
+            io_nueva->manager_tipo = manager; 
+
+            
+            pthread_t hilo_io;
+            pthread_create(&hilo_io, NULL, hilo_atender_io, (void*)io_nueva);
+            pthread_detach(hilo_io);
+            break;
+        }
 			
 		case -1:
 			log_error(scheduler_logger, "No existe Handshake");

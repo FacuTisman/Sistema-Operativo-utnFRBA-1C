@@ -34,12 +34,6 @@ typedef struct
     int id_rafaga; //SI ES RR, VEMOS EL ID DE LA RAFAGA PARA SABER SI HAY QUE BLOQUEARLO POR FIN DE QUANTUM O NO
 }t_cpu;
 
-typedef struct {
-    int socket_io;
-    char* tipo;  // "SLEEP", "STDIN", "STDOUT"
-    int esta_ocupada; // 0= libre, 1= ocupada
-} t_io;
-
 void *atender_cliente(void* socket);
 int asignar_pid();
 void crear_proceso(char*, int);
