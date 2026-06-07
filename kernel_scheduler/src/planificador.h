@@ -33,6 +33,7 @@ extern pthread_mutex_t mutex_cpus;
 extern sem_t sem_hay_proceso_en_new;
 extern sem_t sem_cpu_libre;
 extern sem_t sem_hay_proceso_en_blocked;
+extern sem_t sem_hay_proceso_en_ready_susp;
 
 extern t_list* lista_cpus;
 
@@ -57,9 +58,10 @@ t_queue* obtener_cola_destino(t_estado);
 char* nombre_estado(t_estado);
 void* planificador_largo_plazo();
 void* planificador_mediano_plazo();
-void* hilo_tiempo_en_blocked(void*);
+void hilo_tiempo_en_blocked(void*);
 void inicializar_planificadores(void);
-void* manejar_susp_block(void*);
+void* manejar_susp_ready(void*);
+void pasar_a_ready_suspend(t_pcb*);
 void* manejar_quantum(void* socket);
 t_pcb* seleccionar_proceso_cmn(); //falta uno que eliga la cola
 

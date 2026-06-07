@@ -32,9 +32,11 @@ void* atender_cpu(void* cpu_a_atender) {
                 list_destroy_and_destroy_elements(paquete,free); 
 
                 log_info(scheduler_logger, "## (%d) - Solicitó syscall: SLEEP", proceso->pid);
-                cpu->estado_ocupacion = 0;
-                cpu->pid_ejecutandose = -1;
-                sem_post(&sem_cpu_libre);
+                pthread_mutex_lock(&mutex_cpus);
+                    cpu->estado_ocupacion = 0;
+                    cpu->pid_ejecutandose = -1;
+                    sem_post(&sem_cpu_libre);
+                pthread_mutex_unlock(&mutex_cpus);
                 manejar_io(proceso, "SLEEP", ms);
                 break;
             }
@@ -49,9 +51,12 @@ void* atender_cpu(void* cpu_a_atender) {
 
                 log_info(scheduler_logger, "## (%d) - Solicitó syscall: STDIN", proceso->pid);
 
-                cpu->estado_ocupacion = 0;
-                cpu->pid_ejecutandose = -1;
-                sem_post(&sem_cpu_libre);
+                pthread_mutex_lock(&mutex_cpus);
+                    cpu->estado_ocupacion = 0;
+                    cpu->pid_ejecutandose = -1;
+                    sem_post(&sem_cpu_libre);
+                pthread_mutex_unlock(&mutex_cpus);
+
                 manejar_io(proceso, "STDIN", tam);
                 break;
             }
@@ -65,9 +70,11 @@ void* atender_cpu(void* cpu_a_atender) {
                 list_destroy_and_destroy_elements(datos,free); 
 
                 log_info(scheduler_logger, "## (%d) - Solicitó syscall: STDOUT", proceso->pid);
-                cpu->estado_ocupacion = 0;
-                cpu->pid_ejecutandose = -1;
-                sem_post(&sem_cpu_libre);
+                pthread_mutex_lock(&mutex_cpus);
+                    cpu->estado_ocupacion = 0;
+                    cpu->pid_ejecutandose = -1;
+                    sem_post(&sem_cpu_libre);
+                pthread_mutex_unlock(&mutex_cpus);
 
                 manejar_io(proceso, "STDOUT", tam);
                 break;
@@ -92,9 +99,11 @@ void* atender_cpu(void* cpu_a_atender) {
                 eliminar_paquete(paquete_estado);
 
                 if(proceso->estado==BLOCKED){
-                    cpu->estado_ocupacion = 0;
-                    cpu->pid_ejecutandose = -1;
-                    sem_post(&sem_cpu_libre);
+                    pthread_mutex_lock(&mutex_cpus);
+                        cpu->estado_ocupacion = 0;
+                        cpu->pid_ejecutandose = -1;
+                        sem_post(&sem_cpu_libre);
+                    pthread_mutex_unlock(&mutex_cpus);
                 }
                 list_destroy_and_destroy_elements(datos,free); 
                 break;
@@ -126,9 +135,11 @@ void* atender_cpu(void* cpu_a_atender) {
                 enviar_paquete(paquete_fin, conexion_memory);
                 eliminar_paquete(paquete_fin);
 
-                cpu->estado_ocupacion = 0;
-                cpu->pid_ejecutandose = -1;
-                sem_post(&sem_cpu_libre);
+                pthread_mutex_lock(&mutex_cpus);
+                    cpu->estado_ocupacion = 0;
+                    cpu->pid_ejecutandose = -1;
+                    sem_post(&sem_cpu_libre);
+                pthread_mutex_unlock(&mutex_cpus);
                 
                 finalizar_proceso(proceso);
                 break;
@@ -147,8 +158,10 @@ void* atender_cpu(void* cpu_a_atender) {
 
                 log_info(scheduler_logger, "## (%d) - Desalojado por fin de quantum", *pid);
                 list_destroy_and_destroy_elements(datos, free);
-                cpu->estado_ocupacion = 0;
-                cpu->pid_ejecutandose = -1;
+                pthread_mutex_lock(&mutex_cpus);
+                    cpu->estado_ocupacion = 0;
+                    cpu->pid_ejecutandose = -1;
+                pthread_mutex_unlock(&mutex_cpus);
 
                 cambiar_estado(proceso, READY);
 

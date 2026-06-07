@@ -14,6 +14,7 @@ sem_t sem_hay_proceso_en_new;
 sem_t sem_cpu_libre;
 sem_t sem_hay_proceso_en_ready;   
 sem_t sem_hay_proceso_en_blocked;
+sem_t sem_hay_proceso_en_ready_susp;
 
 char* algoritmo_actual;
 int quantum_ms; 
@@ -35,7 +36,6 @@ pthread_mutex_t mutex_block_susp = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_running = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t* array_mutex_cmn=NULL;
 pthread_mutex_t mutex_entrada_blocked= PTHREAD_MUTEX_INITIALIZER;
-
 char** algoritmos_colas;
 int cantidad_colas;
 
@@ -177,6 +177,7 @@ void inicializar_planificadores(void){
     sem_init(&sem_cpu_libre,          0, 0); 
     sem_init(&sem_hay_proceso_en_ready, 0, 0);
     sem_init(&sem_hay_proceso_en_blocked, 0, 0);
+    sem_init(&sem_hay_proceso_en_ready_susp,0,0);
 
     iniciar_planificador_LP();
     iniciar_planificador_MP();
@@ -273,17 +274,17 @@ void* planificador_corto_plazo() {
     }
 
 void iniciar_planificador_MP(){
-/*    pthread_t hilo_medio_plazo;
+    pthread_t hilo_medio_plazo;
     pthread_create(&hilo_medio_plazo, NULL, planificador_mediano_plazo, NULL);
     pthread_detach(hilo_medio_plazo);
 
     pthread_t hilo_manejar_susp_block;
-    pthread_create(&hilo_manejar_susp_block, NULL,manejar_susp_block, NULL);
-    pthread_detach(hilo_manejar_susp_block); */
+    pthread_create(&hilo_manejar_susp_block, NULL,manejar_susp_ready, NULL);
+    pthread_detach(hilo_manejar_susp_block); 
     }
     
 void* planificador_mediano_plazo(){
-/*
+
     while(1){
         sem_wait(&sem_hay_proceso_en_blocked);
 
@@ -296,14 +297,14 @@ void* planificador_mediano_plazo(){
 
         pthread_create(&hilo_tiempo_en_blocked, NULL, (void*)hilo_tiempo_en_blocked, (void*)proceso);
         pthread_detach(hilo_tiempo_en_blocked);
-    }*/
+    }
         //fijarse si hay estado en block
         //si sigue en block despues de X tiempo, cambiar_estado a susp_blocked
     return NULL;
 }
 
-void* hilo_tiempo_en_blocked(void* arg){
-    /*
+void hilo_tiempo_en_blocked(void* arg){
+    
     t_pcb* proceso = (t_pcb*) arg;
     int cant_bloqueos = proceso->cantidad_bloqueos;
     
@@ -314,13 +315,42 @@ void* hilo_tiempo_en_blocked(void* arg){
         cambiar_estado(proceso, SUSP_BLOCKED);
     }
     pthread_mutex_unlock(&mutex_block);
-    */
-    return NULL;
     
 }
 
-void* manejar_susp_block(void* arg){
+void pasar_a_ready_suspend(t_pcb* proceso){
+    //esta funcion es cuando termina una syscall bloqueante, o termina de usar un mutex, lo pasa a ready susp
+
+
+    //esto es un mamarracho 
+
+    bool es_el_mismo_pid(void* elemento) {
+        return ((t_pcb*)elemento)->pid == proceso->pid;
+    }
+
+    pthread_mutex_lock(&mutex_block_susp);
     
+        t_pcb* proceso_rescatado = (t_pcb*) list_remove_by_condition(cola_blocked_susp->elements, es_el_mismo_pid);
+    
+    pthread_mutex_unlock(&mutex_block_susp);
+
+    cambiar_estado(proceso_rescatado,SUSP_READY);
+
+    sem_post(&sem_hay_proceso_en_ready_susp);
+
+}
+
+void* manejar_susp_ready(void* arg){
+    //este hilo va a ser que va a estar a la espera de una compactacion, entrada de un memory stick o mem_free
+    while(1){
+        sem_wait(&sem_hay_proceso_en_ready_susp);
+
+        pthread_mutex_lock(&cola_ready_susp);
+            t_pcb* proceso= queue_pop(cola_ready_susp);
+        pthread_mutex_unlock(&cola_ready_susp);
+        
+
+    }
     return NULL;
     
 }
