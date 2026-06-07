@@ -56,13 +56,16 @@ void cambiar_estado(t_pcb*, t_estado);
 t_queue* obtener_cola_destino(t_estado);
 char* nombre_estado(t_estado);
 void* planificador_largo_plazo();
+void* planificador_mediano_plazo();
+void* hilo_tiempo_en_blocked(void*);
 void inicializar_planificadores(void);
+void* manejar_susp_block(void*);
 void* manejar_quantum(void* socket);
 t_pcb* seleccionar_proceso_cmn(); //falta uno que eliga la cola
 
 
 void iniciar_planificador_LP();
-// void iniciar_planificador_MP();
+void iniciar_planificador_MP();
 void iniciar_planificador_CP();
 
 //ESTRUCTURAS PARA SYSCALLS

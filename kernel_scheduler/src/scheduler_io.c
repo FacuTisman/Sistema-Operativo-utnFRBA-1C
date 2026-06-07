@@ -29,6 +29,8 @@ void* hilo_atender_io(void* arg) {
             // Se duerme y libera mutex_cond_io atómicamente
             pthread_cond_wait(&cond_nueva_io, &mutex_cond_io);
             // Cuando se despierta, vuelve a buscar en el while
+        } else {
+            io->esta_ocupada=1;
         }
     pthread_mutex_unlock(&mutex_cond_io);
     }
@@ -52,15 +54,21 @@ void* hilo_atender_io(void* arg) {
     log_info(scheduler_logger, "## (%d) finalizó IO y pasa a READY / SUSP. READY",
              proceso->pid);
 
-    // BLOCKED → READY
-    io->esta_ocupada=0;
     pthread_mutex_lock(&mutex_cond_io);
-    	pthread_cond_broadcast(&cond_nueva_io); 
+    io->esta_ocupada=0;   
+    	pthread_cond_signal(&cond_nueva_io); 
     pthread_mutex_unlock(&mutex_cond_io);
     
+    if(proceso->estado == BLOCKED){
     cambiar_estado(proceso, READY);
-
     sem_post(&sem_hay_proceso_en_ready);
+
+    } else if(proceso->estado == SUSP_BLOCKED){
+        cambiar_estado(proceso, SUSP_READY);
+    }
+    else {
+        log_error(scheduler_logger,"Hay problemas con el estado del proceso");
+    }
 
     return NULL;
 }

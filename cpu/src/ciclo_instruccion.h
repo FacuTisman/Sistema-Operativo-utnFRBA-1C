@@ -53,6 +53,8 @@ void finalizar_cpu(void);
 void enviar_a_scheduler(int pid, op_code, int socket);
 t_instruccion_cpu obtener_tipo_instruccion(char* operacion);
 uint32_t obtener_registro(t_contextoEjecucion* contexto, const char* registro);
+uint32_t obtener_tamanio_registro(const char*);
 void asignar_registro(t_contextoEjecucion* contexto, const char* registro, uint32_t valor);
 void mandar_syscall(int socket, t_paquete*);
 void finalizar_syscall_bloqueante(t_contextoEjecucion*, bool*, bool*);
+bool traducir_direccion_mmu(t_contextoEjecucion* contexto, uint32_t dir_logica, uint32_t tamanio, uint32_t* dir_fisica);

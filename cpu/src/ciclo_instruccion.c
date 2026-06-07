@@ -177,16 +177,16 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
         case COPY_MEM:
             break;
             
-        case MOV_IN:
+        case MOV_IN:{
             op_code cod_op = LEER_MEMORIA; // O ESCRIBIR_MEMORIA, depende de la lógica que quieran implementar para el MOV_IN/MOV_OUT
             char* reg_datos = partes[1];
 
             uint32_t dir_logica = contexto->registros.SI; // Tomamos la dirección lógica que está en SI
-            uint32_t tam_regisro = obtener_tamanio_registro(reg_datos); // Obtenemos el tamaño del registro al que vamos a escribir
+            uint32_t tam_registro = obtener_tamanio_registro(reg_datos); // Obtenemos el tamaño del registro al que vamos a escribir
 
             uint32_t dir_fisica;
 
-            bool dir_valida = traducir_direccion_mmu(contexto, dir_logica, tam_regisro, &dir_fisica);
+            bool dir_valida = traducir_direccion_mmu(contexto, dir_logica, tam_registro, &dir_fisica);
 
             if (!dir_valida) {
                 enviar_a_scheduler(contexto->pid, SEG_FAULT, socket_scheduler);
@@ -196,7 +196,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
 
             t_paquete* paquete = crear_paquete(cod_op); 
             agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
-            agregar_a_paquete(paquete, &tamanio,    sizeof(uint32_t));
+            agregar_a_paquete(paquete, &tam_registro,    sizeof(uint32_t));
 
             enviar_paquete(paquete, socket_memory);
             eliminar_paquete(paquete);
@@ -215,8 +215,8 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
                     contexto->pid, dir_logica, dir_fisica, valor_leido);
 
             break;
-
-        case MOV_OUT:
+        }
+        case MOV_OUT:{
 
             char* reg_datos = partes[1];
             
@@ -248,7 +248,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             
 
             break;
-        
+        }
         case MUTEX_CREATE: {
             op_code cod_op = SYSCALL_MUTEX_CREATE;
             char* nombre_mutex = partes[1];

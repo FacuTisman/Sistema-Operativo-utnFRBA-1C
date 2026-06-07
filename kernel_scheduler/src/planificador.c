@@ -271,7 +271,7 @@ void* planificador_corto_plazo() {
         }
     }
 
-void* iniciar_planificador_MP(){
+void iniciar_planificador_MP(){
     pthread_t hilo_medio_plazo;
     pthread_create(&hilo_medio_plazo, NULL, planificador_mediano_plazo, NULL);
     pthread_detach(hilo_medio_plazo);
@@ -293,7 +293,7 @@ void* planificador_mediano_plazo(){
 
         pthread_t hilo_tiempo_en_blocked;
 
-        pthread_create(&hilo_tiempo_en_blocked, NULL, hilo_tiempo_en_blocked, (void*)proceso);
+        pthread_create(&hilo_tiempo_en_blocked, NULL, (void*)hilo_tiempo_en_blocked, (void*)proceso);
         pthread_detach(hilo_tiempo_en_blocked);
     }
         //fijarse si hay estado en block
@@ -304,18 +304,19 @@ void* hilo_tiempo_en_blocked(void* arg){
     t_pcb* proceso = (t_pcb*) arg;
     int cant_bloqueos = proceso->cantidad_bloqueos;
     
-    usleep(suspension_timeout * 1000)
+    usleep(suspension_timeout * 1000);
     
     pthread_mutex_lock(&mutex_block);
-    if(proceso-> estado == BLOCKED && cant_bloqueos == proceso->cant_bloqueos){
+    if(proceso-> estado == BLOCKED && cant_bloqueos == proceso->cantidad_bloqueos){
         cambiar_estado(proceso, SUSP_BLOCKED);
     }
     pthread_mutex_unlock(&mutex_block);
-
+    
+    return NULL;
 }
 
-void* manejar_susp_block(){
-    
+void* manejar_susp_block(void* arg){
+    return NULL;
 }
 
 void* manejar_quantum(void* arg) {

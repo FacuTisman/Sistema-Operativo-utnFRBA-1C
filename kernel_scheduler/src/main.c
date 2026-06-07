@@ -97,7 +97,7 @@ void *atender_cliente(void* socket){
     		pthread_mutex_unlock(&mutex_ios);
 
 			pthread_mutex_lock(&mutex_cond_io);
-        		pthread_cond_broadcast(&cond_nueva_io); 
+        		pthread_cond_signal(&cond_nueva_io); 
     		pthread_mutex_unlock(&mutex_cond_io);
     		break;
 			
