@@ -1,53 +1,169 @@
 #include <utils/hello.h>
 #include <utils/conexion.h>
 
+void* espacio_memoria = NULL;
+t_log* logger_stick;
+t_config* config;
+u_int32_t mi_offset_base;
+void* atender_cliente(void*);
+void* atender_cpu(void*);
+void* atender_pedidos_km(void*);
+void procesar_lectura_memoria(int);
+
 int main(int argc, char* argv[]) {
 
-    t_log* logger;
-	t_config* config;
+	if(argc < 3) {
+        fprintf(stderr, "Uso: %s [ArchivoConfig] [CantidadMemoria]\n", argv[0]);
+        return EXIT_FAILURE;
+    }
+	char* archivo_config = strdup(argv[1]);
+    int cantidad_memoria = atoi(argv[2]);
 
-    logger = log_create("memory_stick.log","MEMORY_STICK_LOGGER",1,LOG_LEVEL_INFO);
-    config= config_create("memory_stick.config");
+	espacio_memoria = malloc(cantidad_memoria);
+    memset(espacio_memoria, 0, cantidad_memoria);
+	
+
+
+    logger_stick = log_create("memory_stick.log","MEMORY_STICK_LOGGER",1,LOG_LEVEL_INFO);
+    config= config_create(archivo_config);
 
     //Cliente
     char* ip_memory = config_get_string_value(config,"IP_MEMORY");
     char *puerto_kernel_memory= config_get_string_value(config,"PUERTO_MEMORY");
     int conexion = crear_conexion(ip_memory,puerto_kernel_memory,MEMORY_STICK);
-	
-    log_info(logger,"Conectado al kernel memory");
+	uint32_t tamanio_enviar = (uint32_t) cantidad_memoria;
+    send(conexion, &tamanio_enviar, sizeof(uint32_t), 0);
+	log_info(logger_stick,"## Conectado a Kernel Memory");
+
+	pthread_t hilo_km;
+    pthread_create(&hilo_km, NULL, atender_pedidos_km, &conexion);
+    pthread_detach(hilo_km);
 
     //Servidor
     char* puerto_escucha= config_get_string_value(config,"PUERTO_ESCUCHA");
-
-
-    int server_memory_stick = iniciar_servidor(logger,puerto_escucha,"Memory stick conectado");
-	log_info(logger, "Servidor listo para recibir al cliente (Cpu)");
-
-    t_list* lista;
+    int server_memory_stick = iniciar_servidor(logger_stick,puerto_escucha,"Memory stick conectado");
+	log_info(logger_stick, "Servidor listo para recibir al socket_cliente (Cpu)");
 
 	while (1) {
-		int cliente = esperar_cliente(server_memory_stick,logger,"Se conecto un cliente");
+		int socket_cliente = esperar_cliente(server_memory_stick,logger_stick,"Se conecto un socket_cliente");
+		int* socket_cliente_ptr = malloc(sizeof(int));
 
-		int cod_op = recibir_operacion(cliente);
-		switch (cod_op) {
-		case MENSAJE:
-			recibir_mensaje(cliente,logger);
-			break;
-		case PAQUETE:
-			lista = recibir_paquete(cliente);
-			log_info(logger, "Me llegaron los siguientes valores:\n");
-			list_iterate(lista, (void*) iterator);
-			break;
-		case -1:
-			log_error(logger, "el cliente se desconecto. Terminando servidor");
-			return EXIT_FAILURE;
-		default:
-			log_warning(logger,"Operacion desconocida. No quieras meter la pata");
-			break;
-		}
+		*socket_cliente_ptr =socket_cliente;
+
+		pthread_t nuevo_cliente;
+		pthread_create(&nuevo_cliente,NULL,atender_cliente,socket_cliente_ptr);
+		pthread_detach(nuevo_cliente);
 	}
-	return EXIT_SUCCESS;
 
-
+return EXIT_SUCCESS;    
 }
 
+void* atender_cliente(void* socket_ptr){
+	int socket_cliente = *(int*) socket_ptr;
+	
+	free(socket_ptr);
+
+	int cod_op = recibir_operacion(socket_cliente);
+		switch (cod_op) {
+		case CPU:{
+			int id_cpu = recibir_id(socket_cliente);
+			log_info(logger_stick,"## CPU %d Conectada", id_cpu);
+
+			int* socket_para_cpu = malloc(sizeof(int));
+            *socket_para_cpu = socket_cliente;
+
+			pthread_t hilo_cpu;
+			pthread_create(&hilo_cpu,NULL,atender_cpu,socket_para_cpu);
+			pthread_detach(hilo_cpu);
+			break;
+		}
+
+		case -1:
+			log_error(logger_stick, "el socket_cliente se desconecto. Terminando servidor");
+			return NULL;
+		default:
+			log_warning(logger_stick,"Operacion desconocida. No quieras meter la pata");
+			break;
+		}
+	return EXIT_SUCCESS;
+	}
+
+void* atender_cpu(void* socket){
+	int socket_cliente = *(int *)socket;
+		
+	free(socket);
+	while(1){
+		int cod_op = recibir_operacion(socket_cliente);
+		switch (cod_op) {
+			case CPU_LEER_MEMORIA:{
+				//leer en memory stick
+				procesar_lectura_memoria(socket_cliente);
+				break;
+				}
+
+			case CPU_ESCRIBIR_MEMORIA:{
+				//escribir en memory stick
+				break;
+			}
+			case CPU_COPIAR_MEMORIA:{
+
+			}
+		}
+	}
+}
+
+void* atender_pedidos_km(void* arg) {
+    int socket_km = *(int*)arg;
+    
+    while(1) {
+        int cod_op = recibir_operacion(socket_km);
+        
+        switch (cod_op) {
+            case KERNEL_LEER_MEMORIA:
+                // Lógica de lectura pedida por el KM (Syscalls STDOUT)
+				procesar_lectura_memoria(socket_km);
+                break;
+            case KERNEL_ESCRIBIR_MEMORIA:
+                // Lógica de escritura pedida por el KM (Syscalls STDIN)
+                break;
+			
+			case OFFSET_MEMORY_STICK:{
+				t_list* paquete_offset= recibir_paquete(socket_km);
+				uint32_t* offset=list_get(paquete_offset,0);
+				mi_offset_base =*offset;
+
+				list_destroy_and_destroy_elements(paquete_offset,free);
+				break;
+			}
+            case -1:
+                log_error(logger_stick, "Kernel Memory se desconectó.");
+                return NULL;
+            default:
+                log_warning(logger_stick, "Operación desconocida del KM: %d", cod_op);
+                break;
+        }
+    }
+    return NULL;
+}
+
+void procesar_lectura_memoria(int socket_peticion) {
+    t_list* paquete_leer = recibir_paquete(socket_peticion);
+    int dir_fisica_global = *(int*) list_get(paquete_leer,0);
+    uint32_t tamanio_a_leer = *(uint32_t*) list_get(paquete_leer,1);
+    list_destroy_and_destroy_elements(paquete_leer, free);
+
+    void* buffer = malloc(tamanio_a_leer);
+    uint32_t dir_fisica_local = dir_fisica_global - mi_offset_base;
+    
+	log_info(logger_stick, "## Lectura de %u bytes", tamanio_a_leer);
+	
+    // Acá usamos (char*) para que pase de 1 byte a 1 byte
+    memcpy(buffer, (char*) espacio_memoria + dir_fisica_local, tamanio_a_leer);
+
+    t_paquete* paquete_lectura = crear_paquete(MEMORIA_LEIDA);
+    agregar_a_paquete(paquete_lectura, buffer, tamanio_a_leer);
+    enviar_paquete(paquete_lectura, socket_peticion);
+    
+    eliminar_paquete(paquete_lectura);
+    free(buffer);
+}
