@@ -220,7 +220,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
 
             char* reg_datos = partes[1];
             
-            uint32_t dir_logica = contexto->registros.SI; // Tomamos la dirección lógica que está en SI
+            uint32_t dir_logica = contexto->registros.DI; // Tomamos la dirección lógica que está en SI
             uint32_t tam_regisro = obtener_tamanio_registro(reg_datos);
             uint32_t valor_a_escribir = obtener_registro(contexto, reg_datos);
 

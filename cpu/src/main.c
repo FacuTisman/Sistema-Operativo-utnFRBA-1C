@@ -32,13 +32,13 @@ int main(int argc, char* argv[]) {
     log_info(logger_cpu,"Conectado al kernel memory");
 
     //conexion 3 memory stick
-    /*
+    
     char* ip_memory_stick = config_get_string_value(config, "IP_MEMORY_STICK");
     char* puerto_memory_stick = config_get_string_value(config,"PUERTO_MEMORY_STICK");
     int conexion_memory_stick = crear_conexion(ip_memory_stick,puerto_memory_stick, CPU);
-    //send(conexion_memory_stick, &id_cpu, sizeof(int), 0);
+    enviar_id(conexion_memory_stick,id_cpu);
     log_info(logger_cpu,"Conectado al memory stick");
-    */
+    
 
     //Cliente
     
