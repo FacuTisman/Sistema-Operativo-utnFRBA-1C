@@ -18,6 +18,7 @@ extern t_queue* cola_ready_susp;
 extern t_queue **array_cmn;
 extern t_queue* cola_entrada_blocked;
 
+extern pthread_mutex_t mutex_conexion_memory;
 extern pthread_mutex_t mutex_new;
 extern pthread_mutex_t mutex_ready;
 extern pthread_mutex_t mutex_ready_susp;

@@ -4,5 +4,5 @@
 #include "planificador.h"
 
 void* atender_cpu(void*);
-
+void desalojar_cpu(t_cpu*);
 #endif

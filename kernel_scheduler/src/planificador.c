@@ -24,7 +24,7 @@ t_list* lista_cpus;
 t_list* lista_tipos_io;
 pthread_mutex_t mutex_lista_tipos = PTHREAD_MUTEX_INITIALIZER;
 t_list* lista_mutex;
-
+pthread_mutex_t mutex_conexion_memory= PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_ios = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_cpus = PTHREAD_MUTEX_INITIALIZER;
 
@@ -345,11 +345,11 @@ void* manejar_susp_ready(void* arg){
     while(1){
         sem_wait(&sem_hay_proceso_en_ready_susp);
 
-        pthread_mutex_lock(&cola_ready_susp);
+        pthread_mutex_lock(&mutex_ready_susp);
             t_pcb* proceso= queue_pop(cola_ready_susp);
-        pthread_mutex_unlock(&cola_ready_susp);
+        pthread_mutex_unlock(&mutex_ready_susp);
         
-
+    
     }
     return NULL;
     

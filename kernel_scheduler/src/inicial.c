@@ -26,12 +26,14 @@ void crear_proceso(char* path, int prioridad){
     log_info(scheduler_logger,
             "## (%d) Se crea el proceso - Estado: NEW", proceso->pid);
 
-//supongo que crea paquete para darle a kernel_memory(pag 15 "Creacion de proceso")
-    enviar_pid_y_path(proceso->pid, proceso->path_instrucciones); 
+
 //puede que haya que poner semaforo para enviar pid y path
 
     int respuesta_memoria;
-    recv(conexion_memory, &respuesta_memoria, sizeof(int), MSG_WAITALL);
+    pthread_mutex_lock(&mutex_conexion_memory);
+        enviar_pid_y_path(proceso->pid, proceso->path_instrucciones);
+        recv(conexion_memory, &respuesta_memoria, sizeof(int), MSG_WAITALL);
+    pthread_mutex_unlock(&mutex_conexion_memory);
 
     if(respuesta_memoria == 1) {
         // RECIÉN ACÁ lo encolás, porque ya sabés que existe en Memoria

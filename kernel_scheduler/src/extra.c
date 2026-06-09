@@ -32,11 +32,7 @@ void* atender_cpu(void* cpu_a_atender) {
                 list_destroy_and_destroy_elements(paquete,free); 
 
                 log_info(scheduler_logger, "## (%d) - Solicitó syscall: SLEEP", proceso->pid);
-                pthread_mutex_lock(&mutex_cpus);
-                    cpu->estado_ocupacion = 0;
-                    cpu->pid_ejecutandose = -1;
-                    sem_post(&sem_cpu_libre);
-                pthread_mutex_unlock(&mutex_cpus);
+                desalojar_cpu(cpu);
                 manejar_io(proceso, "SLEEP", ms);
                 break;
             }
@@ -51,11 +47,7 @@ void* atender_cpu(void* cpu_a_atender) {
 
                 log_info(scheduler_logger, "## (%d) - Solicitó syscall: STDIN", proceso->pid);
 
-                pthread_mutex_lock(&mutex_cpus);
-                    cpu->estado_ocupacion = 0;
-                    cpu->pid_ejecutandose = -1;
-                    sem_post(&sem_cpu_libre);
-                pthread_mutex_unlock(&mutex_cpus);
+                desalojar_cpu(cpu);
 
                 manejar_io(proceso, "STDIN", tam);
                 break;
@@ -70,11 +62,7 @@ void* atender_cpu(void* cpu_a_atender) {
                 list_destroy_and_destroy_elements(datos,free); 
 
                 log_info(scheduler_logger, "## (%d) - Solicitó syscall: STDOUT", proceso->pid);
-                pthread_mutex_lock(&mutex_cpus);
-                    cpu->estado_ocupacion = 0;
-                    cpu->pid_ejecutandose = -1;
-                    sem_post(&sem_cpu_libre);
-                pthread_mutex_unlock(&mutex_cpus);
+                desalojar_cpu(cpu);
 
                 manejar_io(proceso, "STDOUT", tam);
                 break;
@@ -99,11 +87,7 @@ void* atender_cpu(void* cpu_a_atender) {
                 eliminar_paquete(paquete_estado);
 
                 if(proceso->estado==BLOCKED){
-                    pthread_mutex_lock(&mutex_cpus);
-                        cpu->estado_ocupacion = 0;
-                        cpu->pid_ejecutandose = -1;
-                        sem_post(&sem_cpu_libre);
-                    pthread_mutex_unlock(&mutex_cpus);
+                    desalojar_cpu(cpu);
                 }
                 list_destroy_and_destroy_elements(datos,free); 
                 break;
@@ -132,14 +116,12 @@ void* atender_cpu(void* cpu_a_atender) {
                 log_info(scheduler_logger, "## (%d) finalizó su ejecución con motivo de EXIT", proceso->pid);
                 t_paquete* paquete_fin = crear_paquete(SYSCALL_EXIT);
                 agregar_a_paquete(paquete_fin, &proceso->pid, sizeof(int));
-                enviar_paquete(paquete_fin, conexion_memory);
+                pthread_mutex_lock(&mutex_conexion_memory);
+                    enviar_paquete(paquete_fin, conexion_memory);
+                pthread_mutex_unlock(&mutex_conexion_memory);
                 eliminar_paquete(paquete_fin);
 
-                pthread_mutex_lock(&mutex_cpus);
-                    cpu->estado_ocupacion = 0;
-                    cpu->pid_ejecutandose = -1;
-                    sem_post(&sem_cpu_libre);
-                pthread_mutex_unlock(&mutex_cpus);
+                desalojar_cpu(cpu);
                 
                 finalizar_proceso(proceso);
                 break;
@@ -158,10 +140,7 @@ void* atender_cpu(void* cpu_a_atender) {
 
                 log_info(scheduler_logger, "## (%d) - Desalojado por fin de quantum", *pid);
                 list_destroy_and_destroy_elements(datos, free);
-                pthread_mutex_lock(&mutex_cpus);
-                    cpu->estado_ocupacion = 0;
-                    cpu->pid_ejecutandose = -1;
-                pthread_mutex_unlock(&mutex_cpus);
+                desalojar_cpu(cpu);
 
                 cambiar_estado(proceso, READY);
 
@@ -178,4 +157,12 @@ void* atender_cpu(void* cpu_a_atender) {
     }
 
     return NULL;
+}
+
+void desalojar_cpu(t_cpu* cpu){
+    pthread_mutex_lock(&mutex_cpus);
+        cpu->estado_ocupacion = 0;
+        cpu->pid_ejecutandose = -1;
+        sem_post(&sem_cpu_libre);
+    pthread_mutex_unlock(&mutex_cpus);
 }
