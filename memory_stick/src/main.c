@@ -4,7 +4,7 @@
 void* espacio_memoria = NULL;
 t_log* logger_stick;
 t_config* config;
-u_int32_t mi_offset_base;
+uint32_t mi_offset_base;
 void* atender_cliente(void*);
 void* atender_cpu(void*);
 void* atender_pedidos_km(void*);
@@ -148,7 +148,7 @@ void* atender_pedidos_km(void* arg) {
 
 void procesar_lectura_memoria(int socket_peticion) {
     t_list* paquete_leer = recibir_paquete(socket_peticion);
-    int dir_fisica_global = *(int*) list_get(paquete_leer,0);
+    uint32_t dir_fisica_global = *(int*) list_get(paquete_leer,0);
     uint32_t tamanio_a_leer = *(uint32_t*) list_get(paquete_leer,1);
     list_destroy_and_destroy_elements(paquete_leer, free);
 
@@ -156,7 +156,7 @@ void procesar_lectura_memoria(int socket_peticion) {
     uint32_t dir_fisica_local = dir_fisica_global - mi_offset_base;
     
 	log_info(logger_stick, "## Lectura de %u bytes", tamanio_a_leer);
-	
+
     // Acá usamos (char*) para que pase de 1 byte a 1 byte
     memcpy(buffer, (char*) espacio_memoria + dir_fisica_local, tamanio_a_leer);
 
