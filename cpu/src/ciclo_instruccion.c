@@ -178,7 +178,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             break;
             
         case MOV_IN:{
-            op_code cod_op = LEER_MEMORIA; // O ESCRIBIR_MEMORIA, depende de la lógica que quieran implementar para el MOV_IN/MOV_OUT
+            op_code cod_op = CPU_LEER_MEMORIA; // O ESCRIBIR_MEMORIA, depende de la lógica que quieran implementar para el MOV_IN/MOV_OUT
             char* reg_datos = partes[1];
 
             uint32_t dir_logica = contexto->registros.SI; // Tomamos la dirección lógica que está en SI
@@ -198,12 +198,12 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
             agregar_a_paquete(paquete, &tam_registro,    sizeof(uint32_t));
 
-            enviar_paquete(paquete, socket_memory);
+            enviar_paquete(paquete, socket_memory_stick); //falta implementar para que obtenga el socket
             eliminar_paquete(paquete);
 
             recibir_operacion(socket_memory);
 
-            t_list* paquete_recibido = recibir_paquete(socket_memory);
+            t_list* paquete_recibido = recibir_paquete(socket_memory_stick);
 
             uint32_t valor_leido = *(uint32_t*) list_get(paquete_recibido, 0);
 
@@ -220,7 +220,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
 
             char* reg_datos = partes[1];
             
-            uint32_t dir_logica = contexto->registros.DI; // Tomamos la dirección lógica que está en SI
+            uint32_t dir_logica = contexto->registros.DI; // Tomamos la dirección lógica que está en DI
             uint32_t tam_regisro = obtener_tamanio_registro(reg_datos);
             uint32_t valor_a_escribir = obtener_registro(contexto, reg_datos);
 
@@ -233,13 +233,15 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
                 break;
             }
 
-            t_paquete* paquete = crear_paquete(ESCRIBIR_MEMORIA);
+            t_paquete* paquete = crear_paquete(CPU_ESCRIBIR_MEMORIA);
 
             agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
             agregar_a_paquete(paquete, &valor_a_escribir, sizeof(uint32_t));
             agregar_a_paquete(paquete, &tam_regisro, sizeof(uint32_t));
+            enviar_paquete(paquete,socket_memory_stick); //falta implementar para que obtenga el socket
 
-            recibir_operacion(socket_memory);
+            codigo_recibido=recibir_operacion(socket_memory_stick);
+            
             
             t_list* paquete_recibido = recibir_paquete(socket_memory);
             int* resultado= list_get(paquete_recibido, 0);

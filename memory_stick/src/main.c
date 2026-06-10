@@ -2,6 +2,7 @@
 #include <utils/conexion.h>
 
 void* espacio_memoria = NULL;
+int cantidad_memoria;
 t_log* logger_stick;
 t_config* config;
 uint32_t mi_offset_base;
@@ -9,7 +10,10 @@ void* atender_cliente(void*);
 void* atender_cpu(void*);
 void* atender_pedidos_km(void*);
 void procesar_lectura_memoria(int);
+void procesar_escritura_memoria(int);
 
+sem_t sem_offset;
+pthread_mutex_t mutex_espacio_memoria= PTHREAD_MUTEX_INITIALIZER;
 int main(int argc, char* argv[]) {
 
 	if(argc < 3) {
@@ -17,12 +21,13 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 	char* archivo_config = strdup(argv[1]);
-    int cantidad_memoria = atoi(argv[2]);
+    cantidad_memoria = atoi(argv[2]);
 
 	espacio_memoria = malloc(cantidad_memoria);
     memset(espacio_memoria, 0, cantidad_memoria);
 	
-
+	sem_init(&sem_offset,0,0);
+	
 
     logger_stick = log_create("memory_stick.log","MEMORY_STICK_LOGGER",1,LOG_LEVEL_INFO);
     config= config_create(archivo_config);
@@ -32,13 +37,15 @@ int main(int argc, char* argv[]) {
     char *puerto_kernel_memory= config_get_string_value(config,"PUERTO_MEMORY");
     int conexion = crear_conexion(ip_memory,puerto_kernel_memory,MEMORY_STICK);
 	uint32_t tamanio_enviar = (uint32_t) cantidad_memoria;
-    send(conexion, &tamanio_enviar, sizeof(uint32_t), 0);
 	log_info(logger_stick,"## Conectado a Kernel Memory");
 
 	pthread_t hilo_km;
     pthread_create(&hilo_km, NULL, atender_pedidos_km, &conexion);
     pthread_detach(hilo_km);
 
+	send(conexion, &tamanio_enviar, sizeof(uint32_t), 0);
+
+	sem_wait(&sem_offset);
     //Servidor
     char* puerto_escucha= config_get_string_value(config,"PUERTO_ESCUCHA");
     int server_memory_stick = iniciar_servidor(logger_stick,puerto_escucha,"Memory stick conectado");
@@ -90,10 +97,16 @@ void* atender_cliente(void* socket_ptr){
 
 void* atender_cpu(void* socket){
 	int socket_cliente = *(int *)socket;
-		
+	
 	free(socket);
 	while(1){
 		int cod_op = recibir_operacion(socket_cliente);
+
+		if(cod_op == -1){
+			log_warning(logger_stick, "Se desconecto una CPU");
+			close(socket_cliente);
+			return NULL;
+		}
 		switch (cod_op) {
 			case CPU_LEER_MEMORIA:{
 				//leer en memory stick
@@ -103,11 +116,12 @@ void* atender_cpu(void* socket){
 
 			case CPU_ESCRIBIR_MEMORIA:{
 				//escribir en memory stick
+				procesar_escritura_memoria(socket_cliente);
 				break;
 			}
-			case CPU_COPIAR_MEMORIA:{
-
-			}
+			default:
+                log_warning(logger_stick, "Operación desconocida del CPU: %d", cod_op);
+                break;
 		}
 	}
 }
@@ -125,6 +139,7 @@ void* atender_pedidos_km(void* arg) {
                 break;
             case KERNEL_ESCRIBIR_MEMORIA:
                 // Lógica de escritura pedida por el KM (Syscalls STDIN)
+				procesar_escritura_memoria(socket_km);
                 break;
 			
 			case OFFSET_MEMORY_STICK:{
@@ -133,6 +148,7 @@ void* atender_pedidos_km(void* arg) {
 				mi_offset_base =*offset;
 
 				list_destroy_and_destroy_elements(paquete_offset,free);
+				sem_post(&sem_offset);
 				break;
 			}
             case -1:
@@ -148,7 +164,7 @@ void* atender_pedidos_km(void* arg) {
 
 void procesar_lectura_memoria(int socket_peticion) {
     t_list* paquete_leer = recibir_paquete(socket_peticion);
-    uint32_t dir_fisica_global = *(int*) list_get(paquete_leer,0);
+    uint32_t dir_fisica_global = *(uint32_t*) list_get(paquete_leer,0);
     uint32_t tamanio_a_leer = *(uint32_t*) list_get(paquete_leer,1);
     list_destroy_and_destroy_elements(paquete_leer, free);
 
@@ -157,13 +173,50 @@ void procesar_lectura_memoria(int socket_peticion) {
     
 	log_info(logger_stick, "## Lectura de %u bytes", tamanio_a_leer);
 
+	if (dir_fisica_local + tamanio_a_leer > cantidad_memoria) {
+    log_error(logger_stick, "Acceso fuera de rango: local=%u tam=%u cap=%u",
+              dir_fisica_local, tamanio_a_leer, cantidad_memoria);
+    
+    exit(EXIT_FAILURE);
+	}
     // Acá usamos (char*) para que pase de 1 byte a 1 byte
-    memcpy(buffer, (char*) espacio_memoria + dir_fisica_local, tamanio_a_leer);
-
+	pthread_mutex_lock(&mutex_espacio_memoria);
+    	memcpy(buffer, (char*) espacio_memoria + dir_fisica_local, tamanio_a_leer);
+	pthread_mutex_unlock(&mutex_espacio_memoria);
+	//confirmacion
     t_paquete* paquete_lectura = crear_paquete(MEMORIA_LEIDA);
     agregar_a_paquete(paquete_lectura, buffer, tamanio_a_leer);
     enviar_paquete(paquete_lectura, socket_peticion);
     
     eliminar_paquete(paquete_lectura);
     free(buffer);
+}
+
+void procesar_escritura_memoria(int socket_peticion){
+	t_list* paquete_recibido = recibir_paquete(socket_peticion);
+	uint32_t dir_fisica_global = *(uint32_t*) list_get(paquete_recibido,0); 
+	void* valor_a_escribir=list_get(paquete_recibido,1);
+	uint32_t tamanio_a_escribir= *(uint32_t*) list_get(paquete_recibido,2);
+
+	
+	log_info(logger_stick, "## Escritura de %u bytes", tamanio_a_escribir);
+	uint32_t dir_fisica_local = dir_fisica_global - mi_offset_base;
+
+	if (dir_fisica_local + tamanio_a_escribir > cantidad_memoria) {
+		log_error(logger_stick, "Acceso fuera de rango: local=%u tam=%u cap=%u",
+		dir_fisica_local, tamanio_a_escribir, cantidad_memoria);
+
+		exit(EXIT_FAILURE);
+	}
+
+	pthread_mutex_lock(&mutex_espacio_memoria);
+		memcpy((char*) espacio_memoria+dir_fisica_local, valor_a_escribir,tamanio_a_escribir);
+	pthread_mutex_unlock(&mutex_espacio_memoria);
+
+	list_destroy_and_destroy_elements(paquete_recibido,free);
+
+	//confirmacion
+	t_paquete* paquete_escritura = crear_paquete(MEMORIA_ESCRITA);
+	enviar_paquete(paquete_escritura, socket_peticion);				
+	eliminar_paquete(paquete_escritura);
 }
