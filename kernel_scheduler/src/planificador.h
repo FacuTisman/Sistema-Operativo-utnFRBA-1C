@@ -35,6 +35,7 @@ extern sem_t sem_hay_proceso_en_new;
 extern sem_t sem_cpu_libre;
 extern sem_t sem_hay_proceso_en_blocked;
 extern sem_t sem_hay_proceso_en_ready_susp;
+extern sem_t sem_se_aniadio_memoria;
 
 extern t_list* lista_cpus;
 
@@ -113,4 +114,5 @@ t_pcb* buscar_proceso_por_pid(int);
 void remover_proceso(t_pcb*,t_list*);
 void finalizar_proceso(t_pcb* proceso);
 bool comparar_nombre_mutex();
+bool mayor_prioridad(void* elemento1, void* elemento2);
 #endif

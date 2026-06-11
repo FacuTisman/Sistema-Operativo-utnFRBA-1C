@@ -15,6 +15,7 @@ sem_t sem_cpu_libre;
 sem_t sem_hay_proceso_en_ready;   
 sem_t sem_hay_proceso_en_blocked;
 sem_t sem_hay_proceso_en_ready_susp;
+sem_t sem_se_aniadio_memoria;
 
 char* algoritmo_actual;
 int quantum_ms; 
@@ -177,7 +178,7 @@ void inicializar_planificadores(void){
     sem_init(&sem_cpu_libre,          0, 0); 
     sem_init(&sem_hay_proceso_en_ready, 0, 0);
     sem_init(&sem_hay_proceso_en_blocked, 0, 0);
-    sem_init(&sem_hay_proceso_en_ready_susp,0,0);
+    sem_init(&sem_se_aniadio_memoria, 0, 0);
 
     iniciar_planificador_LP();
     iniciar_planificador_MP();
@@ -336,22 +337,40 @@ void pasar_a_ready_suspend(t_pcb* proceso){
 
     cambiar_estado(proceso_rescatado,SUSP_READY);
 
-    sem_post(&sem_hay_proceso_en_ready_susp);
 
 }
 
 void* manejar_susp_ready(void* arg){
     //este hilo va a ser que va a estar a la espera de una compactacion, entrada de un memory stick o mem_free
+
     while(1){
-        sem_wait(&sem_hay_proceso_en_ready_susp);
+        //inicia el scheduler
+        sem_wait(&sem_se_aniadio_memoria); //memory stick, un exit, un MEM_FREE o una compactacion
 
         pthread_mutex_lock(&mutex_ready_susp);
-            t_pcb* proceso= queue_pop(cola_ready_susp);
+            list_sort(cola_ready_susp->elements, mayor_prioridad);  
+            for(int i = 0; i < queue_size(cola_ready_susp); i++){      
+                t_pcb* proceso = queue_pop(cola_ready_susp);
+                bool entra_memoria = entra_en_memoria(proceso);
+                if(entra_memoria==true){
+                    cambiar_estado(proceso, READY);
+                    sem_post(&sem_hay_proceso_en_ready);
+                }
+                else queue_push(cola_ready_suso, proceso);
+                }
         pthread_mutex_unlock(&mutex_ready_susp);
         
-    
     }
-    return NULL;
+        return NULL;
+}
+
+bool mayor_prioridad(void* elemento1, void* elemento2){
+
+    return ((t_pcb*)elemento1)->prioridad > ((t_pcb*)elemento2)->prioridad;
+
+}
+     
+bool entra_en_memoria(t_pcb* proceso){
     
 }
 
@@ -619,6 +638,7 @@ void finalizar_proceso(t_pcb* proceso_a_terminar){
 
     free(proceso_a_terminar->path_instrucciones);
     free(proceso_a_terminar);
+    sem_post(&sem_se_aniadio_memoria);
 }
 
 void remover_proceso(t_pcb* proceso_a_remover, t_list* lista){

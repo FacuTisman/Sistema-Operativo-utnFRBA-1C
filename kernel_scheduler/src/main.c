@@ -115,6 +115,7 @@ void *atender_cliente(void* socket){
             pthread_detach(hilo_io);
             break;
         }
+		case MEMORY_STICK
 			
 		case -1:
 			log_error(scheduler_logger, "No existe Handshake");
