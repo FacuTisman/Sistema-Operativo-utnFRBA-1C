@@ -354,10 +354,11 @@ void* manejar_susp_ready(void* arg){
                 bool entra_memoria = entra_en_memoria(proceso);
                 if(entra_memoria==true){
                     cambiar_estado(proceso, READY);
+                    avisar_a_memory(); //para que pase sus segmentos del swap a memorystick
                     sem_post(&sem_hay_proceso_en_ready);
                 }
-                else queue_push(cola_ready_suso, proceso);
-                }
+                else queue_push(cola_ready_susp, proceso);
+            }
         pthread_mutex_unlock(&mutex_ready_susp);
         
     }
@@ -371,7 +372,19 @@ bool mayor_prioridad(void* elemento1, void* elemento2){
 }
      
 bool entra_en_memoria(t_pcb* proceso){
-    
+    int pid=proceso->pid;
+    t_paquete* paquete_pid=crear_paquete(MEMORIA_DISPONIBLE);
+    agregar_a_paquete(paquete_pid,&pid,sizeof(int));
+    enviar_paquete(paquete_pid,conexion_memory);
+    eliminar_paquete(paquete_pid);
+
+    pthread_mutex_lock(&mutex_conexion_memory);
+        t_list* paquete_recibido= recibir_paquete(conexion_memory);
+        bool respuesta = *((int*) list_get(paquete_recibido,0));        
+    pthread_mutex_unlock(&mutex_conexion_memory);
+
+    return respuesta;
+
 }
 
 void* manejar_quantum(void* arg) {

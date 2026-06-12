@@ -100,6 +100,28 @@ void* atender_cpu(void* cpu_a_atender) {
                 list_destroy_and_destroy_elements(datos,free); 
                 break;
             }
+            case SYSCALL_MEM_ALLOC:{
+                /*
+                recibir_paquete()
+                mandar_tamanio_del_segmento_a_memory()
+                respuesta_memory = recibir_paquete
+                if(respuesta==0){
+                    //se pudo
+                    mandar_confirmacion_a_cpu();
+                }
+                else if(respuesta==1){
+                    //no se pudo
+                    EXIT BSOD; //(creo)
+                }
+                else if(respuesta==2){
+                    //se necesita compactacion
+                    suspender_todos_los_procesos()
+                    //tal vez un sem_wait 
+                    sem_wait(&esperar_compactacion);
+                    mandar_confirmacion_a_cpu();
+                }
+                */
+            }
             case SYSCALL_INIT_PROC: {
                 t_list* datos = recibir_paquete(cpu->socket_cpu);
                 char* path_archivo=list_get(datos,0);
