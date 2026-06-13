@@ -3,6 +3,7 @@
 
 void* espacio_memoria = NULL;
 int cantidad_memoria;
+int delay_memoria;
 t_log* logger_stick;
 t_config* config;
 uint32_t mi_offset_base;
@@ -31,6 +32,7 @@ int main(int argc, char* argv[]) {
 
     logger_stick = log_create("memory_stick.log","MEMORY_STICK_LOGGER",1,LOG_LEVEL_INFO);
     config= config_create(archivo_config);
+	delay_memoria = config_get_int_value(config,"MEMORY_DELAY");
 
     //Cliente
     char* ip_memory = config_get_string_value(config,"IP_MEMORY");
@@ -183,6 +185,8 @@ void procesar_lectura_memoria(int socket_peticion) {
 	pthread_mutex_lock(&mutex_espacio_memoria);
     	memcpy(buffer, (char*) espacio_memoria + dir_fisica_local, tamanio_a_leer);
 	pthread_mutex_unlock(&mutex_espacio_memoria);
+	
+	usleep(delay_memoria*1000);
 	//confirmacion
     t_paquete* paquete_lectura = crear_paquete(MEMORIA_LEIDA);
     agregar_a_paquete(paquete_lectura, buffer, tamanio_a_leer);
@@ -214,7 +218,7 @@ void procesar_escritura_memoria(int socket_peticion){
 	pthread_mutex_unlock(&mutex_espacio_memoria);
 
 	list_destroy_and_destroy_elements(paquete_recibido,free);
-
+	usleep(delay_memoria*1000);
 	//confirmacion
 	t_paquete* paquete_escritura = crear_paquete(MEMORIA_ESCRITA);
 	enviar_paquete(paquete_escritura, socket_peticion);				

@@ -1,5 +1,7 @@
 #include "inicializador.h"
 
+uint32_t tamanioMax =0 ;
+
 int main(int argc, char* argv[]) {
 	
 	if(argc < 2){
@@ -59,6 +61,9 @@ void *atender_cliente(void* socket){
 		case MEMORY_STICK:
 
 			uint32_t tamanio;
+
+			tamanioMax +=tamanio;
+
             recv(socket_cliente, &tamanio, sizeof(uint32_t), MSG_WAITALL);
 		
 			uint32_t offset =0;
@@ -72,7 +77,41 @@ void *atender_cliente(void* socket){
 			stick->id = list_size(lista_memory_stick);
 			stick->socket = socket_cliente;
 			stick->offset_base = offset;
+			stick->tamanio = tamanio; 
 			list_add(lista_memory_stick,stick);
+
+			if(list_size(lista_huecos_libres) >0){
+				
+				
+
+				bool ese_hueco(void* elemento ){
+					t_hueco_libre* hueco = (t_hueco_libre*) elemento;
+					return hueco->id_stick = 
+				}
+
+				list_remove_and_destroy_by_condition(lista_huecos_libres,ese_hueco,free);
+
+			}
+
+	bool el_proceso(void* elemento){
+		t_proceso* proceso = (t_proceso*) elemento;
+		return proceso->pid == pid_buscado;
+	}
+
+	t_proceso* resultado = list_find(lista_procesos, el_proceso);
+
+	if(resultado==NULL){
+		log_error(memory_logger, "NO ENCONTRE PROCESO con PID %d", pid_buscado);
+    	return NULL;	
+	}
+
+	return resultado;
+
+
+			t_hueco_libre* huecolibre = malloc(sizeof(t_memory_stick));
+			huecolibre->id = list_size(lista_huecos_libres);
+			huecolibre->base = offset;
+			huecolibre->tamanio = tamanio;
 
 			//creo que deberia ver algo con los espacios libres
 			//capaz falten mutex, si otros trabajan con la lista
@@ -131,7 +170,7 @@ t_hueco_libre* seleccionar_hueco(uint32_t tamanio){
 		//claramente si no lo es, usa el worst 
 		//hueco libre mas grande disponible
 		//utiliza los huecos de espacio mas grandes
-		if(!es_best && (elemento->tamanio < elegido->tamanio)) elegido = elemento; // 
+		if(!es_best && (elemento->tamanio > elegido->tamanio)) elegido = elemento; 
 	}
 
 	return elegido;
@@ -189,6 +228,22 @@ int crear_segmento(int pid, int id_segmento, uint32_t tamanio){
 
 }
 
+uint32_t tamanioMemoria() {
+	
+	for(int i=0; i<list_size(lista_huecos_libres);i++){
+	
+		t_hueco_libre* hueco=list_get(lista_huecos_libres,i);
+
+		tamani
+
+	}
+
+	uint32_t tamanioLibre = 
+
+}
+
+
+//Funcion para calcular tamanio de huecos libres
 
 //Eliminacion de segmento
 /*
@@ -212,13 +267,25 @@ int elimnar_segmento(int pid, int id_segmento){
 	//stick donde se encuentra
 	int id_stick;
 
+
+
+
+}
+
+t_memory_stick* busca_stick(t_segmento* seg){
+
 	for(int i=0; i<list_size(lista_memory_stick);i++){
 	
 		t_memory_stick* stick=list_get(lista_memory_stick,i);
 		
 		//if(seg->)
-	}
 
+		if(seg->limite ){
+
+		}
+
+
+	}
 
 }
 
