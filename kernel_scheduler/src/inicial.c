@@ -13,6 +13,9 @@ char* puerto_escucha;
 char* archivo_config;
 char* puerto_kernel_memory;
 
+sem_t sem_respuesta_km;
+int respuesta_km;
+sem_t sem_compactacion;
 
 void crear_proceso(char* path, int prioridad){
     t_pcb* proceso= malloc(sizeof(t_pcb));
@@ -29,13 +32,11 @@ void crear_proceso(char* path, int prioridad){
 
 //puede que haya que poner semaforo para enviar pid y path
 
-    int respuesta_memoria;
     pthread_mutex_lock(&mutex_conexion_memory);
         enviar_pid_y_path(proceso->pid, proceso->path_instrucciones);
-        recv(conexion_memory, &respuesta_memoria, sizeof(int), MSG_WAITALL);
     pthread_mutex_unlock(&mutex_conexion_memory);
 
-    if(respuesta_memoria == 1) {
+    if(respuesta_km == 1) {
         // RECIÉN ACÁ lo encolás, porque ya sabés que existe en Memoria
         pthread_mutex_lock(&mutex_new);
         queue_push(cola_new, proceso);
@@ -43,7 +44,6 @@ void crear_proceso(char* path, int prioridad){
         
         sem_post(&sem_hay_proceso_en_new);
     }
-    
     
 }
 
@@ -62,4 +62,67 @@ void enviar_pid_y_path(int pid, char* path_instrucciones){
     agregar_a_paquete(paquete_crear_contexto,path_instrucciones,strlen(path_instrucciones)+1);
     enviar_paquete(paquete_crear_contexto, conexion_memory);
     eliminar_paquete(paquete_crear_contexto);
+}
+
+void inicializar_atencion_memory(int conexion_memory){
+    sem_init(&sem_respuesta_km,0,0);
+    sem_init(&sem_compactacion,0,0);
+    pthread_t hilo_atender_memory;
+    int* socket_ptr = malloc(sizeof(int));
+    *socket_ptr = conexion_memory;
+
+    pthread_create(&hilo_atender_memory, NULL, atender_memory, socket_ptr);
+    pthread_detach(hilo_atender_memory);
+}
+
+/*En caso de que se libere memoria, se agregue un memory stick nuevo, o se compacte la misma, se recorrerán todos los Procesos suspendidos por orden de prioridad y se irán des-suspendiendo si cuentan con espacio disponible para re-crear todos sus segmentos sin disparar una compactación. En caso de contar con más de un Proceso suspendido con la misma prioridad, se evaluará primero el que lleve mayor tiempo suspendido.*/
+
+void* atender_memory(void* socket){
+    int conexion_memory = *(int*)socket; 
+    free(socket);
+    while(1) {
+        int cod_op = recibir_operacion(conexion_memory);
+        
+        switch(cod_op) {
+            // Respuestas a pedidos de atender_cpu
+            case RESPUESTA_CREAR_SEGMENTO:
+            case RESPUESTA_ELIMINAR_SEGMENTO: {
+                t_list* paquete = recibir_paquete(conexion_memory);
+                int* valor = list_get(paquete,0);
+                int resultado = *valor;
+                list_remove_and_destroy_elements(paquete,free);
+                respuesta_km = resultado;
+                sem_post(&sem_respuesta_km); // despierta al atender_cpu que espera
+                break;
+            }
+
+            case CREAR_PROCESO:{
+                t_list* paquete = recibir_paquete(conexion_memory);
+                int* valor = list_get(paquete,0);
+                int resultado = *valor;
+                list_remove_and_destroy_elements(paquete,free);
+                respuesta_km = resultado;
+                sem_post(&sem_respuesta_km);
+                break;
+            }
+
+            // Notificaciones asíncronas de KM
+            case COMPACTACION_FINALIZADA:
+                sem_post(sem_compactacion); 
+                break;
+
+            case MEMORIA_DISPONIBLE:
+                sem_post(&sem_memoria_disponible); // despierta al PMP
+                break;
+
+            case BSOD:
+                log_error(scheduler_logger, "BSOD: memoria corrupta");
+                exit(EXIT_FAILURE);
+                break;
+
+            case -1:
+                log_error(scheduler_logger, "KM desconectado");
+                return NULL;
+        }
+    }
 }

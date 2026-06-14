@@ -17,6 +17,11 @@ extern char* puerto_escucha;
 extern char* archivo_config;
 extern char* puerto_kernel_memory;
 
+//atendedor de km
+extern sem_t sem_respuesta_km;
+extern int respuesta_km;
+extern sem_t sem_compactacion;
+
 typedef struct{
 	int pid;
 	t_estado estado;
@@ -38,6 +43,7 @@ void *atender_cliente(void* socket);
 int asignar_pid();
 void crear_proceso(char*, int);
 void enviar_pid_y_path(int, char*);
+void inicializar_atencion_memory(int conexion);
 
 
 

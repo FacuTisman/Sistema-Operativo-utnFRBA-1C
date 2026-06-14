@@ -175,6 +175,87 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
         }
 
         case COPY_MEM:
+            char* reg_tamanio = partes[1];
+
+            uint32_t tamanio = obtener_registro(contexto, reg_tamanio);
+
+            uint32_t dir_logica_origen = contexto->registros.SI;
+            uint32_t dir_logica_destino = contexto->registros.DI;
+
+            uint32_t dir_fisica_origen, dir_fisica_destino;
+
+            bool origen_valido = traducir_direccion_mmu(contexto, dir_logica_origen, tamanio, &dir_fisica_origen);
+
+            if (!origen_valido) {
+                enviar_a_scheduler(contexto->pid, SEG_FAULT, socket_scheduler);
+                seguir_ejecutando = false;
+                pc_modificado = true;
+                break;
+            }
+
+            bool destino_valido = traducir_direccion_mmu(contexto, dir_logica_destino, tamanio, &dir_fisica_destino);
+
+            if (!destino_valido) {
+                enviar_a_scheduler(contexto->pid, SEG_FAULT, socket_scheduler);
+                seguir_ejecutando = false;
+                pc_modificado = true;
+                break;
+            }
+
+
+            // 1. Se le pide al KM que lea desde la dirección física de origen
+
+            t_paquete* paquete_lectura = crear_paquete(LEER_MEMORIA);
+
+            agregar_a_paquete(paquete_lectura, &dir_fisica_origen, sizeof(uint32_t));
+            agregar_a_paquete(paquete_lectura, &tamanio, sizeof(uint32_t));
+
+            enviar_paquete(paquete_lectura, socket_memory_stick); //falta implementar para que obtenga el socket
+            eliminar_paquete(paquete_lectura);
+
+            int cod_respuesta_lectura = recibir_operacion(socket_memory_stick);
+
+            if (cod_respuesta_lectura != RESPUESTA_LEER_MEMORIA) {
+                log_error(logger_cpu, "PID: %d - COPY_MEM - Error al leer memoria. Código recibido: %d", contexto->pid, cod_respuesta_lectura);
+                enviar_a_scheduler(contexto->pid, SEG_FAULT, socket_scheduler);
+                seguir_ejecutando = false;
+                pc_modificado = true;
+                break;
+            }
+
+            t_list* paquete_leido = recibir_paquete(socket_memory_stick);
+
+            void* datos_leidos = list_get(paquete_leido, 0);
+
+
+
+            // 2. Se le pide al KM que escriba esos datos en la dirección física de destino
+            t_paquete* paquete_escritura = crear_paquete(ESCRIBIR_MEMORIA);
+
+            agregar_a_paquete(paquete_escritura, &dir_fisica_destino, sizeof(uint32_t));
+            agregar_a_paquete(paquete_escritura, &tamanio, sizeof(uint32_t));
+            agregar_a_paquete(paquete_escritura, datos_leidos, tamanio);
+
+            enviar_paquete(paquete_escritura, socket_memory_stick); //falta implementar para que obtenga el socket
+            eliminar_paquete(paquete_escritura);
+
+            list_destroy_and_destroy_elements(paquete_leido, free);
+
+            int cod_respuesta_escritura = recibir_operacion(socket_memory_stick);
+
+            if (cod_respuesta_escritura != RESPUESTA_ESCRIBIR_MEMORIA) {
+                log_error(logger_cpu, "PID: %d - COPY_MEM - Error al escribir memoria. Código recibido: %d", contexto->pid, cod_respuesta_escritura);
+                enviar_a_scheduler(contexto->pid, SEG_FAULT, socket_scheduler);
+                seguir_ejecutando = false;
+                pc_modificado = true;
+            }
+            
+            t_list* paquete_respuesta_escritura = recibir_paquete(socket_memory_stick);
+            list_destroy_and_destroy_elements(paquete_respuesta_escritura, free);
+
+            log_info(logger_cpu, "PID: %d - COPY_MEM - Copia de memoria exitosa. Origen física: %u - Destino física: %u - Tamaño: %u",
+                    contexto->pid, dir_fisica_origen, dir_fisica_destino, tamanio);
+            
             break;
             
         case MOV_IN:{
@@ -306,6 +387,20 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
         }
 
         case MEM_ALLOC:
+            op_code cod_op = SYSCALL_MEM_ALLOC;
+            
+            int id_segmento = atoi(partes[1]);
+            int tamanio_segmento = atoi(partes[2]);
+
+            t_paquete* paquete = crear_paquete(cod_op);
+            agregar_a_paquete(paquete, &id_segmento, sizeof(int));
+            agregar_a_paquete(paquete, &tamanio_segmento, sizeof(int));
+            agregar_a_paquete(paquete, &contexto->pid, sizeof(int));
+
+            mandar_syscall(socket_scheduler, paquete);
+
+            finalizar_syscall_bloqueante(contexto, &pc_modificado, &seguir_ejecutando);
+            
             break;
 
         case SLEEP: {

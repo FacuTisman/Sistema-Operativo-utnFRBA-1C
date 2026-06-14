@@ -322,9 +322,6 @@ void hilo_tiempo_en_blocked(void* arg){
 void pasar_a_ready_suspend(t_pcb* proceso){
     //esta funcion es cuando termina una syscall bloqueante, o termina de usar un mutex, lo pasa a ready susp
 
-
-    //esto es un mamarracho 
-
     bool es_el_mismo_pid(void* elemento) {
         return ((t_pcb*)elemento)->pid == proceso->pid;
     }
@@ -337,7 +334,6 @@ void pasar_a_ready_suspend(t_pcb* proceso){
 
     cambiar_estado(proceso_rescatado,SUSP_READY);
 
-
 }
 
 void* manejar_susp_ready(void* arg){
@@ -348,32 +344,50 @@ void* manejar_susp_ready(void* arg){
         sem_wait(&sem_se_aniadio_memoria); //memory stick, un exit, un MEM_FREE o una compactacion
 
         pthread_mutex_lock(&mutex_ready_susp);
-            list_sort(cola_ready_susp->elements, mayor_prioridad);  
-            for(int i = 0; i < queue_size(cola_ready_susp); i++){      
-                t_pcb* proceso = queue_pop(cola_ready_susp);
-                bool entra_memoria = entra_en_memoria(proceso);
-                if(entra_memoria==true){
-                    cambiar_estado(proceso, READY);
-                    avisar_a_memory(); //para que pase sus segmentos del swap a memorystick
-                    sem_post(&sem_hay_proceso_en_ready);
-                }
-                else queue_push(cola_ready_susp, proceso);
-            }
+            recorrer_cola_por_prioridad();
         pthread_mutex_unlock(&mutex_ready_susp);
         
     }
         return NULL;
 }
 
-bool mayor_prioridad(void* elemento1, void* elemento2){
+void* recorrer_cola_por_prioridad(){
 
-    return ((t_pcb*)elemento1)->prioridad > ((t_pcb*)elemento2)->prioridad;
+    for(int prioridad = 0; prioridad < cantidad_prioridades(cola_ready_susp); prioridad++){
+    int cantidad = queue_size(cola_ready_susp); //va cambiando porque en cada for voy sacando procesos de susp_ready 
+    for(int i = 0; i < cantidad; i++){     
+
+    t_pcb* proceso = queue_pop(cola_ready_susp);
+    
+    if(proceso->prioridad == prioridad && entra_en_memoria(proceso)){
+        cambiar_estado(proceso, READY);
+    } else{
+        queue_push(cola_ready_susp,proceso);
+    }
+    }
+}
+                    
+}
+
+int cantidad_prioridades(t_queue* cola){
+
+    int max = 0;
+    int cantidad = queue_size(cola);
+    for (int i = 0; i < cantidad; i++) {
+        t_pcb* p = list_get(cola->elements, i);
+        if (p->prioridad > max) {
+            max = p->prioridad;
+        }
+    }
+    return max;
 
 }
-     
+
+buscar_proceso_de_mayor_prio();
+
 bool entra_en_memoria(t_pcb* proceso){
     int pid=proceso->pid;
-    t_paquete* paquete_pid=crear_paquete(MEMORIA_DISPONIBLE);
+    t_paquete* paquete_pid = crear_paquete(MEMORIA_DISPONIBLE);
     agregar_a_paquete(paquete_pid,&pid,sizeof(int));
     enviar_paquete(paquete_pid,conexion_memory);
     eliminar_paquete(paquete_pid);
@@ -530,6 +544,19 @@ void cambiar_estado(t_pcb *proceso, t_estado nuevo_estado)
     }
 
     log_info(scheduler_logger, " (%d) pasa de estado %s a estado %s", proceso->pid, nombre_estado(estado_anterior), nombre_estado(nuevo_estado)); // pasar el enum a string
+}
+
+void intentar_desalojo_cmn(t_pcb* recien_llegado){
+    if(!desalojo_entre_colas()){
+        return;
+    }
+
+    // pthread_mutex_lock(&mutex_cpus);
+    // t_cpu* cpu_corrriendo_menor_prio = buscar_cpu_menos_prioritaria();
+
+    // if(cpu_corriendo_proc_menor_prio != NULL){
+
+    // }
 }
 
 

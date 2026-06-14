@@ -63,7 +63,7 @@ void *atender_cliente(void* socket){
 
 //HANDSHAKE (UNICA VEZ)
 
-		switch (cod_op_handshake) {
+	switch (cod_op_handshake) {
 
 		case CPU:
 			int id_cpu = recibir_id(socket_cliente);

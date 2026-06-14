@@ -101,26 +101,47 @@ void* atender_cpu(void* cpu_a_atender) {
                 break;
             }
             case SYSCALL_MEM_ALLOC:{
-                /*
-                recibir_paquete()
-                mandar_tamanio_del_segmento_a_memory()
-                respuesta_memory = recibir_paquete
+                
+                t_list* paquete=recibir_paquete(cpu->socket_cpu);
+                int id = *((int *)list_get(paquete,0));
+                int tamanio = *((int*)list_get(paquete,1));
+                mandar_info_segmento_memory(tamanio,id);
+               sem_wait(hilo_km);
                 if(respuesta==0){
+                    //no se pudo
+                    EXIT SEG_FAULT; //(creo)
+                }
+                else if(respuesta==1){
                     //se pudo
                     mandar_confirmacion_a_cpu();
                 }
-                else if(respuesta==1){
-                    //no se pudo
-                    EXIT BSOD; //(creo)
-                }
                 else if(respuesta==2){
-                    //se necesita compactacion
-                    suspender_todos_los_procesos()
-                    //tal vez un sem_wait 
-                    sem_wait(&esperar_compactacion);
-                    mandar_confirmacion_a_cpu();
+                    // desaloja CPUs, espera confirmación, etc.
+                    manejar_compactacion();
                 }
-                */
+                
+            }
+            case SYSCALL_MEM_FREE:{
+                /*
+                //antes
+
+                recibir_paquete();
+                mandar_id_segmento_a_memory();
+                pthread_mutex_lock()
+                recv(conexion_memory)
+
+                //despues
+                recibir_paquete();
+                mandar_id_segmento_a_memory();
+                sem_wait(sem_respuesta_km);
+
+                if(respuesta_km==1){
+                    mandar_a_cpu()
+                }
+                
+
+            */
+                break;
             }
             case SYSCALL_INIT_PROC: {
                 t_list* datos = recibir_paquete(cpu->socket_cpu);
@@ -187,4 +208,12 @@ void desalojar_cpu(t_cpu* cpu){
         cpu->pid_ejecutandose = -1;
         sem_post(&sem_cpu_libre);
     pthread_mutex_unlock(&mutex_cpus);
+}
+
+
+void manejar_compactacion(){
+    //se necesita compactacion
+    suspender_todos_los_procesos()
+    //tal vez un sem_wait 
+    sem_wait(&esperar_compactacion);
 }
