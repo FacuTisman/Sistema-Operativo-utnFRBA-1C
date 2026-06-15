@@ -39,7 +39,8 @@ void* hilo_atender_io(void* arg) {
         // 5. El Despertar: Reubicación según lo que haya hecho el PMP
         if (proceso->estado == SUSP_BLOCKED) {
             log_info(scheduler_logger, "El proceso %d estaba suspendido. Pasa a SUSP_READY", proceso->pid);
-            cambiar_estado(proceso, SUSP_READY);
+            pasar_a_ready_suspend(proceso);
+            sem_post(&sem_se_aniadio_memoria);
         } else {
             cambiar_estado(proceso, READY);
             sem_post(&sem_hay_proceso_en_ready);

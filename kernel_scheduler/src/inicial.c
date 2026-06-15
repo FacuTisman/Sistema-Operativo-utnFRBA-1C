@@ -16,6 +16,7 @@ char* puerto_kernel_memory;
 sem_t sem_respuesta_km;
 int respuesta_km;
 sem_t sem_compactacion;
+sem_t respuesta_compactacion_cpu;
 
 void crear_proceso(char* path, int prioridad){
     t_pcb* proceso= malloc(sizeof(t_pcb));
@@ -31,18 +32,24 @@ void crear_proceso(char* path, int prioridad){
 
 
 //puede que haya que poner semaforo para enviar pid y path
-
+    int respuesta;
     pthread_mutex_lock(&mutex_conexion_memory);
         enviar_pid_y_path(proceso->pid, proceso->path_instrucciones);
+        sem_wait(&sem_respuesta_km);
+        respuesta=respuesta_km;
     pthread_mutex_unlock(&mutex_conexion_memory);
 
-    if(respuesta_km == 1) {
+    
+    if(respuesta == 1) {
         // RECIÉN ACÁ lo encolás, porque ya sabés que existe en Memoria
         pthread_mutex_lock(&mutex_new);
         queue_push(cola_new, proceso);
         pthread_mutex_unlock(&mutex_new);
         
         sem_post(&sem_hay_proceso_en_new);
+    }else { 
+        free(proceso->path_instrucciones); 
+        free(proceso);
     }
     
 }
@@ -67,6 +74,7 @@ void enviar_pid_y_path(int pid, char* path_instrucciones){
 void inicializar_atencion_memory(int conexion_memory){
     sem_init(&sem_respuesta_km,0,0);
     sem_init(&sem_compactacion,0,0);
+    sem_init(&respuesta_compactacion_cpu,0,0);
     pthread_t hilo_atender_memory;
     int* socket_ptr = malloc(sizeof(int));
     *socket_ptr = conexion_memory;
@@ -90,7 +98,7 @@ void* atender_memory(void* socket){
                 t_list* paquete = recibir_paquete(conexion_memory);
                 int* valor = list_get(paquete,0);
                 int resultado = *valor;
-                list_remove_and_destroy_elements(paquete,free);
+                list_destroy_and_destroy_elements(paquete, free);
                 respuesta_km = resultado;
                 sem_post(&sem_respuesta_km); // despierta al atender_cpu que espera
                 break;
@@ -100,26 +108,37 @@ void* atender_memory(void* socket){
                 t_list* paquete = recibir_paquete(conexion_memory);
                 int* valor = list_get(paquete,0);
                 int resultado = *valor;
-                list_remove_and_destroy_elements(paquete,free);
+                list_destroy_and_destroy_elements(paquete, free);
                 respuesta_km = resultado;
                 sem_post(&sem_respuesta_km);
                 break;
             }
 
             // Notificaciones asíncronas de KM
-            case COMPACTACION_FINALIZADA:
-                sem_post(sem_compactacion); 
+            case COMPACTACION_FINALIZADA:{
+                sem_post(&sem_compactacion); 
+                sem_post(&sem_se_aniadio_memoria); //dice despues de realizar una compactacion
                 break;
-
-            case MEMORIA_DISPONIBLE:
-                sem_post(&sem_memoria_disponible); // despierta al PMP
+            }
+            case AGREGO_MEMORIA:{
+                sem_post(&sem_se_aniadio_memoria); // despierta al PMP
                 break;
+            }
+            case MEMORIA_DISPONIBLE:{
+                t_list* paquete = recibir_paquete(conexion_memory);
+                int* valor = list_get(paquete,0);
+                int resultado = *valor;
+                list_destroy_and_destroy_elements(paquete, free);
+                respuesta_km = resultado;
+                sem_post(&sem_respuesta_km);
+                break;
+            }
 
-            case BSOD:
+            case BSOD:{
                 log_error(scheduler_logger, "BSOD: memoria corrupta");
                 exit(EXIT_FAILURE);
                 break;
-
+            }
             case -1:
                 log_error(scheduler_logger, "KM desconectado");
                 return NULL;

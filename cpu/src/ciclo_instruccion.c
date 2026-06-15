@@ -64,7 +64,7 @@ int check_interrupt(int socket_sc) {
     
     if(recv(socket_sc, &interrupcion, sizeof(int), MSG_PEEK | MSG_DONTWAIT) > 0) {
         
-        if (interrupcion == FIN_QUANTUM || interrupcion == 29) {
+        if (interrupcion == FIN_QUANTUM || interrupcion == 29 || interrupcion == COMPACTACION || interrupcion==48) {
             recv(socket_sc, &interrupcion, sizeof(int), MSG_DONTWAIT);
             return interrupcion;
         }

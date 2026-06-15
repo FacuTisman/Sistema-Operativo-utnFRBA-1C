@@ -101,46 +101,56 @@ void* atender_cpu(void* cpu_a_atender) {
                 break;
             }
             case SYSCALL_MEM_ALLOC:{
-                
+                int respuesta;
                 t_list* paquete=recibir_paquete(cpu->socket_cpu);
                 int id = *((int *)list_get(paquete,0));
                 int tamanio = *((int*)list_get(paquete,1));
-                mandar_info_segmento_memory(tamanio,id);
-               sem_wait(hilo_km);
+                pthread_mutex_lock(&mutex_conexion_memory);
+                    mandar_info_segmento_memory(tamanio, id, cpu->pid_ejecutandose);
+                    sem_wait(&sem_respuesta_km);
+                    respuesta = respuesta_km;
+                pthread_mutex_unlock(&mutex_conexion_memory);
+                list_destroy_and_destroy_elements(paquete,free);
+                
                 if(respuesta==0){
                     //no se pudo
-                    EXIT SEG_FAULT; //(creo)
+                    log_error(scheduler_logger,"No hubo memoria ni con una compactacion");
+                    desalojar_cpu(cpu);
+                    finalizar_proceso(proceso);
                 }
                 else if(respuesta==1){
                     //se pudo
-                    mandar_confirmacion_a_cpu();
+                    mandar_confirmacion_a_cpu(cpu);
                 }
                 else if(respuesta==2){
                     // desaloja CPUs, espera confirmación, etc.
                     manejar_compactacion();
+                    mandar_confirmacion_a_cpu(cpu);
                 }
+                break;
                 
             }
             case SYSCALL_MEM_FREE:{
-                /*
-                //antes
-
-                recibir_paquete();
-                mandar_id_segmento_a_memory();
-                pthread_mutex_lock()
-                recv(conexion_memory)
-
-                //despues
-                recibir_paquete();
-                mandar_id_segmento_a_memory();
-                sem_wait(sem_respuesta_km);
-
-                if(respuesta_km==1){
-                    mandar_a_cpu()
-                }
+                int respuesta;
+                t_list* paquete= recibir_paquete(cpu->socket_cpu);
+                int id = *((int *)list_get(paquete,0));
                 
 
-            */
+                pthread_mutex_lock(&mutex_conexion_memory);
+                    mandar_id_segmento_memory(id, cpu->pid_ejecutandose);
+                    sem_wait(&sem_respuesta_km);
+                    respuesta = respuesta_km;
+                pthread_mutex_unlock(&mutex_conexion_memory);
+                list_destroy_and_destroy_elements(paquete,free);
+
+                if(respuesta==1){
+                    mandar_confirmacion_a_cpu(cpu);
+                }else{
+                    log_error(scheduler_logger,"Hubo un error al eliminar el segmento");
+                    desalojar_cpu(cpu);
+                    finalizar_proceso(proceso);
+                }
+                
                 break;
             }
             case SYSCALL_INIT_PROC: {
@@ -169,7 +179,28 @@ void* atender_cpu(void* cpu_a_atender) {
                 finalizar_proceso(proceso);
                 break;
             }
+            case COMPACTACION:{
+                t_list* datos = recibir_paquete(cpu->socket_cpu);                
+                int* pid = list_get(datos,0);
+                int pid_que_llega = *pid;
 
+                if (proceso == NULL || proceso->pid != pid_que_llega || proceso->estado != RUNNING) {                    
+                    list_destroy_and_destroy_elements(datos, free);
+                    sem_post(&respuesta_compactacion_cpu);
+                    break;
+                }
+
+                log_info(scheduler_logger, "## (%d) - Desalojado por compactacion", *pid);
+                list_destroy_and_destroy_elements(datos, free);
+                desalojar_cpu(cpu);
+
+                cambiar_estado(proceso, READY);
+
+                sem_post(&sem_hay_proceso_en_ready);
+                sem_post(&respuesta_compactacion_cpu);
+
+                break;
+            }
             case FIN_QUANTUM: {
                 t_list* datos = recibir_paquete(cpu->socket_cpu);                
                 int* pid = list_get(datos,0);
@@ -187,8 +218,6 @@ void* atender_cpu(void* cpu_a_atender) {
 
                 cambiar_estado(proceso, READY);
 
-
-                sem_post(&sem_cpu_libre);
                 sem_post(&sem_hay_proceso_en_ready);
                 break;
             }
@@ -210,10 +239,59 @@ void desalojar_cpu(t_cpu* cpu){
     pthread_mutex_unlock(&mutex_cpus);
 }
 
+void mandar_id_segmento_memory(int id, int pid){
+    t_paquete* paquete_a_enviar = crear_paquete(ELIMINAR_SEGMENTO);
+    agregar_a_paquete(paquete_a_enviar, &id, sizeof(int));
+    agregar_a_paquete(paquete_a_enviar,&pid,sizeof(int));
+    enviar_paquete(paquete_a_enviar, conexion_memory);
+
+    eliminar_paquete(paquete_a_enviar);
+}
+
+void mandar_info_segmento_memory(int tamanio, int id, int pid){
+    t_paquete* paquete_a_enviar = crear_paquete(CREAR_SEGMENTO);
+    agregar_a_paquete(paquete_a_enviar, &id, sizeof(int));
+    agregar_a_paquete(paquete_a_enviar, &tamanio, sizeof(int));
+    agregar_a_paquete(paquete_a_enviar,&pid,sizeof(int));
+    enviar_paquete(paquete_a_enviar, conexion_memory);
+
+    eliminar_paquete(paquete_a_enviar);
+}
 
 void manejar_compactacion(){
+    sem_wait(&sem_gate_planificador); //bloqueo el planificador de cp
     //se necesita compactacion
-    suspender_todos_los_procesos()
-    //tal vez un sem_wait 
-    sem_wait(&esperar_compactacion);
+
+    suspender_todos_los_procesos();
+    
+    sem_wait(&sem_compactacion);
+    sem_post(&sem_gate_planificador);
+}
+
+void suspender_todos_los_procesos(){
+    bool cpus_ocupadas(void* cpu){
+		t_cpu* cpu_ocupada = (t_cpu*) cpu;
+		return cpu_ocupada->estado_ocupacion == 1;
+	}
+    int interrupcion= COMPACTACION;
+    pthread_mutex_lock(&mutex_cpus);
+        t_list* lista_ocupados=list_filter(lista_cpus,cpus_ocupadas);
+    pthread_mutex_unlock(&mutex_cpus);
+
+    for(int i=0; i<list_size(lista_ocupados);i++){
+        t_cpu* cpu=list_get(lista_ocupados,i);
+        send(cpu->socket_cpu, &interrupcion, sizeof(int), 0);
+        
+    }
+
+    for(int i=0; i<list_size(lista_ocupados); i++){
+        sem_wait(&respuesta_compactacion_cpu);
+    }
+    list_destroy(lista_ocupados);
+}
+
+void mandar_confirmacion_a_cpu(t_cpu* cpu){
+    t_paquete* paquete=crear_paquete(SYSCALL_MEM_ALLOC);
+    enviar_paquete(paquete,cpu->socket_cpu);
+    eliminar_paquete(paquete);
 }

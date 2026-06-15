@@ -24,7 +24,7 @@ int main(int argc, char* argv[]) {
     conexion_memory = crear_conexion(ip_memory,puerto_kernel_memory,KERNEL_SCHEDULER);
 
 	log_info(scheduler_logger,"## Conectado a Kernel Memory");
-
+	inicializar_atencion_memory(conexion_memory);
 	inicializar_planificadores(); //crea las colas e incia los semaforos
 	
 	crear_proceso(argv[2],0); //PROCESO INICIAL
@@ -115,7 +115,6 @@ void *atender_cliente(void* socket){
             pthread_detach(hilo_io);
             break;
         }
-		case MEMORY_STICK
 			
 		case -1:
 			log_error(scheduler_logger, "No existe Handshake");

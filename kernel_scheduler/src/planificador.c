@@ -16,6 +16,7 @@ sem_t sem_hay_proceso_en_ready;
 sem_t sem_hay_proceso_en_blocked;
 sem_t sem_hay_proceso_en_ready_susp;
 sem_t sem_se_aniadio_memoria;
+sem_t sem_gate_planificador;
 
 char* algoritmo_actual;
 int quantum_ms; 
@@ -125,11 +126,15 @@ void syscall_mutex_unlock(t_pcb* proceso, char* nombre) {
 
         log_info(scheduler_logger, "## (%d) Toma el Mutex %s", siguiente->pid, nombre);
 
-        // BLOCKED → READY
+        // BLOCKED → READY o BLOCK_SUSP → READY_SUSP
 
-        cambiar_estado(siguiente, READY);
-
-        sem_post(&sem_hay_proceso_en_ready);
+        if (siguiente->estado == SUSP_BLOCKED) {
+            pasar_a_ready_suspend(siguiente);
+            sem_post(&sem_se_aniadio_memoria);
+        } else {
+            cambiar_estado(siguiente, READY);
+            sem_post(&sem_hay_proceso_en_ready);
+        }
     }
 }
 
@@ -179,6 +184,7 @@ void inicializar_planificadores(void){
     sem_init(&sem_hay_proceso_en_ready, 0, 0);
     sem_init(&sem_hay_proceso_en_blocked, 0, 0);
     sem_init(&sem_se_aniadio_memoria, 0, 0);
+    sem_init(&sem_gate_planificador,0,1);
 
     iniciar_planificador_LP();
     iniciar_planificador_MP();
@@ -227,49 +233,53 @@ void* planificador_corto_plazo() {
         sem_wait(&sem_hay_proceso_en_ready);
         sem_wait(&sem_cpu_libre);
 
+        sem_wait(&sem_gate_planificador); // si hay compactacion, se bloquea aca
+
             t_pcb* proceso = seleccionar_proceso(algoritmo_actual);
 
 
-        if (proceso == NULL) {
-            // No debería pasar si los semáforos están bien, pero por las dudas
-            log_error(scheduler_logger,"HUBO UN ERROR Y NO SE PUDO SELECCIONAR UN PROCESO");
-            sem_post(&sem_cpu_libre);
-            continue;
-        }
+            if (proceso == NULL) {
+                // No debería pasar si los semáforos están bien, pero por las dudas
+                log_error(scheduler_logger,"HUBO UN ERROR Y NO SE PUDO SELECCIONAR UN PROCESO");
+                sem_post(&sem_cpu_libre);
+                continue;
+            }
 
-        // Buscar CPU libre
-        pthread_mutex_lock(&mutex_cpus);
-            t_cpu* cpu = obtener_cpu_libre();
-        pthread_mutex_unlock(&mutex_cpus);
+            // Buscar CPU libre
+            pthread_mutex_lock(&mutex_cpus);
+                t_cpu* cpu = obtener_cpu_libre();
+            pthread_mutex_unlock(&mutex_cpus);
 
-        // Mandar proceso a la CPU
-        cambiar_estado(proceso, RUNNING);
-        
-        pthread_mutex_lock(&mutex_cpus);
-            cpu->estado_ocupacion = 1; 
-            cpu->pid_ejecutandose = proceso->pid;
-            cpu->id_rafaga++;
-        pthread_mutex_unlock(&mutex_cpus);
+            // Mandar proceso a la CPU
+            cambiar_estado(proceso, RUNNING);
+            
+            pthread_mutex_lock(&mutex_cpus);
+                cpu->estado_ocupacion = 1; 
+                cpu->pid_ejecutandose = proceso->pid;
+                cpu->id_rafaga++;
+            pthread_mutex_unlock(&mutex_cpus);
 
-        char* algoritmo_cola_actual;
+            char* algoritmo_cola_actual;
 
-        if(strcmp(algoritmo_actual, "CMN") == 0){
-            algoritmo_cola_actual = algoritmos_colas[proceso->prioridad];
-        } else {
-            algoritmo_cola_actual = algoritmo_actual;
-        }
-        // Si es RR, lanzamos el timer del quantum en un hilo aparte
-        if(strcmp(algoritmo_cola_actual, "RR") == 0){            
-            pthread_t hilo_quantum;
+            if(strcmp(algoritmo_actual, "CMN") == 0){
+                algoritmo_cola_actual = algoritmos_colas[proceso->prioridad];
+            } else {
+                algoritmo_cola_actual = algoritmo_actual;
+            }
+            // Si es RR, lanzamos el timer del quantum en un hilo aparte
+            if(strcmp(algoritmo_cola_actual, "RR") == 0){            
+                pthread_t hilo_quantum;
 
-            pthread_create(&hilo_quantum, NULL, manejar_quantum, (void *)cpu);
-            pthread_detach(hilo_quantum);
-        }
-        // Enviamos el PID a la CPU por su socket
-        t_paquete* paquete_pid = crear_paquete(PAQUETE); // 1 como op_code genérico
-        agregar_a_paquete(paquete_pid, &proceso->pid, sizeof(int));
-        enviar_paquete(paquete_pid, cpu->socket_cpu);
-        eliminar_paquete(paquete_pid);
+                pthread_create(&hilo_quantum, NULL, manejar_quantum, (void *)cpu);
+                pthread_detach(hilo_quantum);
+            }
+            // Enviamos el PID a la CPU por su socket
+            t_paquete* paquete_pid = crear_paquete(PAQUETE); // 1 como op_code genérico
+            agregar_a_paquete(paquete_pid, &proceso->pid, sizeof(int));
+            enviar_paquete(paquete_pid, cpu->socket_cpu);
+            eliminar_paquete(paquete_pid);
+
+        sem_post(&sem_gate_planificador);
 
         }
     }
@@ -294,29 +304,34 @@ void* planificador_mediano_plazo(){
             proceso->cantidad_bloqueos++;
         pthread_mutex_unlock(&mutex_entrada_blocked);
 
-        pthread_t hilo_tiempo_en_blocked;
+        pthread_t hilo_timer;
 
-        pthread_create(&hilo_tiempo_en_blocked, NULL, (void*)hilo_tiempo_en_blocked, (void*)proceso);
-        pthread_detach(hilo_tiempo_en_blocked);
+        pthread_create(&hilo_timer, NULL, hilo_tiempo_en_blocked, (void*)proceso);
+        pthread_detach(hilo_timer);
     }
         //fijarse si hay estado en block
         //si sigue en block despues de X tiempo, cambiar_estado a susp_blocked
     return NULL;
 }
 
-void hilo_tiempo_en_blocked(void* arg){
+void* hilo_tiempo_en_blocked(void* arg){
     
     t_pcb* proceso = (t_pcb*) arg;
     int cant_bloqueos = proceso->cantidad_bloqueos;
     
     usleep(suspension_timeout * 1000);
     
+    bool debe_suspender = false;
     pthread_mutex_lock(&mutex_block);
     if(proceso-> estado == BLOCKED && cant_bloqueos == proceso->cantidad_bloqueos){
-        cambiar_estado(proceso, SUSP_BLOCKED);
+        debe_suspender = true;
     }
     pthread_mutex_unlock(&mutex_block);
     
+    if(debe_suspender) {
+    cambiar_estado(proceso, SUSP_BLOCKED);
+    }
+    return NULL;
 }
 
 void pasar_a_ready_suspend(t_pcb* proceso){
@@ -332,7 +347,11 @@ void pasar_a_ready_suspend(t_pcb* proceso){
     
     pthread_mutex_unlock(&mutex_block_susp);
 
-    cambiar_estado(proceso_rescatado,SUSP_READY);
+    if (proceso_rescatado != NULL) {
+        cambiar_estado(proceso_rescatado, SUSP_READY);
+    } else {
+        log_warning(scheduler_logger, "Se intentó rescatar al PID %d pero no estaba en SUSP_BLOCKED", proceso->pid);
+    }
 
 }
 
@@ -351,9 +370,9 @@ void* manejar_susp_ready(void* arg){
         return NULL;
 }
 
-void* recorrer_cola_por_prioridad(){
+void recorrer_cola_por_prioridad(){
 
-    for(int prioridad = 0; prioridad < cantidad_prioridades(cola_ready_susp); prioridad++){
+    for(int prioridad = 0; prioridad <= cantidad_prioridades(cola_ready_susp); prioridad++){
     int cantidad = queue_size(cola_ready_susp); //va cambiando porque en cada for voy sacando procesos de susp_ready 
     for(int i = 0; i < cantidad; i++){     
 
@@ -383,21 +402,25 @@ int cantidad_prioridades(t_queue* cola){
 
 }
 
-buscar_proceso_de_mayor_prio();
+
 
 bool entra_en_memoria(t_pcb* proceso){
     int pid=proceso->pid;
+    int respuesta;
     t_paquete* paquete_pid = crear_paquete(MEMORIA_DISPONIBLE);
     agregar_a_paquete(paquete_pid,&pid,sizeof(int));
-    enviar_paquete(paquete_pid,conexion_memory);
+    pthread_mutex_lock(&mutex_conexion_memory);
+        enviar_paquete(paquete_pid,conexion_memory);
+        sem_wait(&sem_respuesta_km);
+        respuesta = respuesta_km;
+    pthread_mutex_unlock(&mutex_conexion_memory);
     eliminar_paquete(paquete_pid);
 
-    pthread_mutex_lock(&mutex_conexion_memory);
-        t_list* paquete_recibido= recibir_paquete(conexion_memory);
-        bool respuesta = *((int*) list_get(paquete_recibido,0));        
-    pthread_mutex_unlock(&mutex_conexion_memory);
-
-    return respuesta;
+    
+    if(respuesta==1){
+        return true;
+    }
+    return false;
 
 }
 

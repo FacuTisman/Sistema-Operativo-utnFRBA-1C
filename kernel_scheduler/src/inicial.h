@@ -21,6 +21,7 @@ extern char* puerto_kernel_memory;
 extern sem_t sem_respuesta_km;
 extern int respuesta_km;
 extern sem_t sem_compactacion;
+extern sem_t respuesta_compactacion_cpu;
 
 typedef struct{
 	int pid;
@@ -44,7 +45,7 @@ int asignar_pid();
 void crear_proceso(char*, int);
 void enviar_pid_y_path(int, char*);
 void inicializar_atencion_memory(int conexion);
-
+void* atender_memory(void* socket);
 
 
 #endif

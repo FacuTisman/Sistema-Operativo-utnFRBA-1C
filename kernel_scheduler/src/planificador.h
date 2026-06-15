@@ -36,6 +36,7 @@ extern sem_t sem_cpu_libre;
 extern sem_t sem_hay_proceso_en_blocked;
 extern sem_t sem_hay_proceso_en_ready_susp;
 extern sem_t sem_se_aniadio_memoria;
+extern sem_t sem_gate_planificador;
 
 extern t_list* lista_cpus;
 
@@ -60,11 +61,15 @@ t_queue* obtener_cola_destino(t_estado);
 char* nombre_estado(t_estado);
 void* planificador_largo_plazo();
 void* planificador_mediano_plazo();
-void hilo_tiempo_en_blocked(void*);
+void* hilo_tiempo_en_blocked(void*);
+bool entra_en_memoria(t_pcb* proceso);
+void recorrer_cola_por_prioridad();
+int cantidad_prioridades(t_queue* cola);
 void inicializar_planificadores(void);
 void* manejar_susp_ready(void*);
 void pasar_a_ready_suspend(t_pcb*);
 void* manejar_quantum(void* socket);
+void intentar_desalojo_cmn(t_pcb* recien_llegado);
 t_pcb* seleccionar_proceso_cmn(); //falta uno que eliga la cola
 
 
