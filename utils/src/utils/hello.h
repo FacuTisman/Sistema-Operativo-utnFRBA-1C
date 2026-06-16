@@ -54,7 +54,16 @@ typedef enum{
 	SUSP_READY
 }t_estado;
 
+//MEMORY STICK
 
+typedef struct {
+    int id;
+    int socket;
+    uint32_t tamanio;
+    uint32_t offset_base;
+    int puerto;
+    char* ip;
+}t_memory_stick;
 
 void saludar(char* quien);
 
@@ -68,4 +77,6 @@ void enviar_contexto(t_contextoEjecucion*,int);
 t_contextoEjecucion* recibir_contexto(int);
 t_contextoEjecucion* recibir_contexto_sin_opcode(int);
 //void iterator(char*);
+void enviar_info_memory_stick(t_memory_stick* memory_stick, int socket);
+t_memory_stick* recibir_info_memory_stick(int socket);
 #endif

@@ -274,6 +274,9 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
                 seguir_ejecutando = false;
                 break;
             }
+            enviar_a_sticks_responsables(dir_fisica, tam_registro);
+
+            
 
             t_paquete* paquete = crear_paquete(cod_op); 
             agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
@@ -282,7 +285,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             enviar_paquete(paquete, socket_memory_stick); //falta implementar para que obtenga el socket
             eliminar_paquete(paquete);
 
-            recibir_operacion(socket_memory);
+            recibir_operacion(socket_memory_stick);
 
             t_list* paquete_recibido = recibir_paquete(socket_memory_stick);
 
@@ -355,7 +358,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             
             int op_recibido = recibir_operacion(socket_scheduler);
             
-            while (op_recibido == FIN_QUANTUM || op_recibido == FIN_QUANTUM) {
+            while (op_recibido == FIN_QUANTUM || op_recibido == COMPACTACION) {
                 log_warning(logger_cpu, "Llegó FIN_QUANTUM mientras esperaba MUTEX");
                 interrupcion_pendiente = true;
                 // Volvemos a leer para agarrar la verdadera respuesta del MUTEX
@@ -676,3 +679,61 @@ uint32_t obtener_tamanio_registro(const char* registro) {
     return 0; // registro desconocido
 }
 
+
+void enviar_a_sticks_responsables(uint32_t dir_fisica,uint32_t tam_registro)
+{
+    pthread_mutex_lock(&mutex_lista_ms);
+    
+        for(int i=0; i < list_size(lista_memory_sticks);i++){
+            t_memory_stick* memory_stick=list_get(lista_memory_sticks,i);
+            uint32_t offset_base = memory_stick->offset_base;
+            uint32_t tamanio = memory_stick->tamanio;
+            
+            if(dir_fisica >=offset_base && dir_fisica < offset_base+tamanio){
+                
+                if((dir_fisica+tam_registro) <= (offset_base+tamanio)){
+                    t_paquete* paquete_escritura = crear_paquete(ESCRIBIR_MEMORIA);
+
+                    agregar_a_paquete(paquete_escritura, &dir_fisica, sizeof(uint32_t));
+                    agregar_a_paquete(paquete_escritura, &tam_registro, sizeof(uint32_t));
+                    enviar_paquete(paquete_escritura, memory_stick->socket); 
+                    eliminar_paquete(paquete_escritura);
+                    
+                }
+                else{
+                    uint32_t tam=(offset_base+tamanio)-dir_fisica;
+                    t_paquete* paquete_escritura = crear_paquete(ESCRIBIR_MEMORIA);
+                    agregar_a_paquete(paquete_escritura, &dir_fisica, sizeof(uint32_t));
+                    agregar_a_paquete(paquete_escritura, &tam, sizeof(uint32_t));
+                    enviar_paquete(paquete_escritura, memory_stick->socket);
+                    eliminar_paquete(paquete_escritura);
+                    int j=1;
+                    
+                    while(offset_base < (dir_fisica+tam_registro)){
+                        t_memory_stick* proximo_stick=list_get(lista_memory_sticks,i+j);
+                        offset_base = proximo_stick->offset_base;
+                        tamanio = proximo_stick->tamanio;
+                        
+                        if((dir_fisica+tam_registro) >= (offset_base + tamanio)){
+                            t_paquete* paquete_escritura = crear_paquete(ESCRIBIR_MEMORIA);
+                            agregar_a_paquete(paquete_escritura, &proximo_stick->offset_base, sizeof(uint32_t));
+                            agregar_a_paquete(paquete_escritura, &proximo_stick->tamanio, sizeof(uint32_t));
+                            enviar_paquete(paquete_escritura, proximo_stick->socket);
+                            eliminar_paquete(paquete_escritura);
+                        }
+                        else{
+                            uint32_t tamanio_final= (dir_fisica+tam_registro) - proximo_stick->offset_base;
+                            t_paquete* paquete_escritura = crear_paquete(ESCRIBIR_MEMORIA);
+                            agregar_a_paquete(paquete_escritura, &proximo_stick->offset_base, sizeof(uint32_t));
+                            agregar_a_paquete(paquete_escritura, &tamanio_final, sizeof(uint32_t));
+                            enviar_paquete(paquete_escritura, proximo_stick->socket);
+                            eliminar_paquete(paquete_escritura);
+                        }
+                        j++;
+                    }                                        
+                }
+                break;
+            }                
+        }
+    pthread_mutex_unlock(&mutex_lista_ms);
+}

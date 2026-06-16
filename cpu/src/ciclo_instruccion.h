@@ -34,6 +34,9 @@ typedef enum {
 
 
 extern t_log* logger_cpu;
+extern t_list* lista_memory_sticks;
+extern pthread_mutex_t mutex_lista_ms;
+
 extern bool seguir_ejecutando;
 extern bool fue_exit;
 extern bool interrupcion_pendiente;
@@ -58,3 +61,4 @@ void asignar_registro(t_contextoEjecucion* contexto, const char* registro, uint3
 void mandar_syscall(int socket, t_paquete*);
 void finalizar_syscall_bloqueante(t_contextoEjecucion*, bool*, bool*);
 bool traducir_direccion_mmu(t_contextoEjecucion* contexto, uint32_t dir_logica, uint32_t tamanio, uint32_t* dir_fisica);
+void enviar_a_sticks_responsables(uint32_t dir_fisica,uint32_t tam_registro);

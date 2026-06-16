@@ -118,6 +118,7 @@ void* atender_memory(void* socket){
             case COMPACTACION_FINALIZADA:{
                 sem_post(&sem_compactacion); 
                 sem_post(&sem_se_aniadio_memoria); //dice despues de realizar una compactacion
+                log_info(scheduler_logger,"## Fin de compactacion");
                 break;
             }
             case AGREGO_MEMORIA:{

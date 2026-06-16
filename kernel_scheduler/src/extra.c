@@ -124,6 +124,7 @@ void* atender_cpu(void* cpu_a_atender) {
                 }
                 else if(respuesta==2){
                     // desaloja CPUs, espera confirmación, etc.
+                    log_info(scheduler_logger,"## Inicio de compactacion");
                     manejar_compactacion();
                     mandar_confirmacion_a_cpu(cpu);
                 }
@@ -178,6 +179,10 @@ void* atender_cpu(void* cpu_a_atender) {
                 
                 finalizar_proceso(proceso);
                 break;
+            }
+            case SEG_FAULT:{
+                log_info(scheduler_logger, "Se obtuvo un Segmentation Fault");
+                exit(EXIT_FAILURE);
             }
             case COMPACTACION:{
                 t_list* datos = recibir_paquete(cpu->socket_cpu);                
