@@ -62,10 +62,9 @@ void *atender_cliente(void* socket){
 
 			uint32_t tamanio;
 
-			tamanioMax +=tamanio;
-
             recv(socket_cliente, &tamanio, sizeof(uint32_t), MSG_WAITALL);
-		
+			//tamanioMax +=tamanio;
+			
 			uint32_t offset =0;
 			if(list_size(lista_memory_stick) >0){
 				t_memory_stick* ultimo = list_get(lista_memory_stick,list_size(lista_memory_stick)-1);
@@ -80,38 +79,27 @@ void *atender_cliente(void* socket){
 			stick->tamanio = tamanio; 
 			list_add(lista_memory_stick,stick);
 
-			if(list_size(lista_huecos_libres) >0){
-				
-				
-
-				bool ese_hueco(void* elemento ){
-					t_hueco_libre* hueco = (t_hueco_libre*) elemento;
-					return hueco->id_stick = 
-				}
-
-				list_remove_and_destroy_by_condition(lista_huecos_libres,ese_hueco,free);
-
-			}
-
-	bool el_proceso(void* elemento){
-		t_proceso* proceso = (t_proceso*) elemento;
-		return proceso->pid == pid_buscado;
-	}
-
-	t_proceso* resultado = list_find(lista_procesos, el_proceso);
-
-	if(resultado==NULL){
-		log_error(memory_logger, "NO ENCONTRE PROCESO con PID %d", pid_buscado);
-    	return NULL;	
-	}
-
-	return resultado;
-
-
-			t_hueco_libre* huecolibre = malloc(sizeof(t_memory_stick));
+			t_hueco_libre* huecolibre = malloc(sizeof(t_hueco_libre));
 			huecolibre->id = list_size(lista_huecos_libres);
 			huecolibre->base = offset;
 			huecolibre->tamanio = tamanio;
+
+			if(list_is_empty(lista_huecos_libres)){
+
+				list_add(lista_huecos_libres,huecolibre);
+
+			}else {
+				t_hueco_libre* ultimo = list_get(lista_huecos_libres,list_size(lista_huecos_libres)-1);
+
+				if(ultimo->base + ultimo->tamanio == offset){
+					ultimo->tamanio += huecolibre->tamanio;
+					//se podría liberar antes el malloc y poner que sume el "tamanio"
+					free(huecolibre);
+				}else {
+
+					list_add(lista_huecos_libres,huecolibre);
+				}
+			}
 
 			//creo que deberia ver algo con los espacios libres
 			//capaz falten mutex, si otros trabajan con la lista
@@ -185,7 +173,7 @@ t_hueco_libre* seleccionar_hueco(uint32_t tamanio){
 */
 
 
-int crear_segmento(int pid, int id_segmento, uint32_t tamanio){
+int crear_segmento(int pid, int id_segmento, uint32_t tamanio,int socket_scheduler){
 	
 	if(tamanio > (uint32_t)SEGMENT_MAX_SIZE){
 		log_error(memory_logger,"...");
@@ -195,10 +183,31 @@ int crear_segmento(int pid, int id_segmento, uint32_t tamanio){
 
 	t_hueco_libre* huecoLibre = seleccionar_hueco(tamanio);
 
+	//Es cuando surge la compactación
+	if (huecoLibre ==NULL){
+		//No tenemos un hueco contiguo
+
+		uint32_t memoria_libre = tamanioMemoriaLibre();
+
+		if(memoria_libre >= tamanio){
+
+			log_info(memory_logger, "sin espacio, solicitar compactacion");
+
+			t_paquete* paquete = crear_paquete(SOLICITAR_COMPACTACION);
+
+			enviar_paquete(paquete,socket_scheduler);
+			eliminar(paquete);
+
+		}		
+
+	}
+
 	t_segmento* segmento = malloc(sizeof(t_segmento));
 	segmento->id_segmento = id_segmento;
 	segmento->base = huecoLibre->base;
-	segmento->limite = tamanio;
+	segmento->limite = huecoLibre->base + tamanio;
+	//Es posible que tenga que modificar el limite o tamanio si 
+	//no se logra entender bien donde se guardan las cosas
 
 	//eliminar hueco disponible de la lista de huecos libres
 	//Es cuando el tamaño del hueco libre es ocupado por todo el tamaño del segmento
@@ -218,7 +227,7 @@ int crear_segmento(int pid, int id_segmento, uint32_t tamanio){
 
 	t_proceso* proceso = buscar_proceso(pid);
 
-	//agregar el segmento a la tabla del proceso
+	//se mando el segmento a la tabla de procesos
 	list_add(proceso->contexto->tabla_segmentos,seg);
 
 	log_info(memory_logger,"...",);
@@ -228,18 +237,18 @@ int crear_segmento(int pid, int id_segmento, uint32_t tamanio){
 
 }
 
-uint32_t tamanioMemoria() {
-	
-	for(int i=0; i<list_size(lista_huecos_libres);i++){
-	
-		t_hueco_libre* hueco=list_get(lista_huecos_libres,i);
+uint32_t tamanioMemoriaLibre() {
 
-		tamani
+	uint32_t tamanioLibre =0;
+	//Creo que faltaria un mutex
+	for(i=0;list_size(lista_huecos_libres);i++){
+		
+		t_hueco_libre* hueco = list_get(lista_huecos_libres,i);
 
+		tamanioLibre += hueco->tamanio;
 	}
 
-	uint32_t tamanioLibre = 
-
+	return tamanioLibre;
 }
 
 
@@ -252,25 +261,82 @@ uint32_t tamanioMemoria() {
 	Se marca como espacio libre en la memoria
 */
 
-int elimnar_segmento(int pid, int id_segmento){
+bool mismo_seg(void* elemento){
+	return ((t_segmento*)elemento)->id_segmento == id_segmento;
+}
+
+void elimnar_segmento(int pid, int id_segmento){
 
 	t_proceso* proceso = buscar_proceso(pid);
 
-	t_segmento* seg = NULL;
+	t_segmento* seg = list_remove_by_condition(proceso->contexto->tabla_segmentos, mismo_seg);
 
-	bool mismo_seg(void* elemento){
-		return ((t_segmento*)elemento)->id_segmento == id_segmento;
+	t_hueco_libre* hueco_libre = malloc(sizeof(t_hueco_libre));
+	hueco_libre->base = seg->base;
+	hueco_libre->tamanio = seg->limite - seg->base;
+	//Tengo que ver bien como reacciona esto de limite y tamanio
+
+	t_hueco_libre* hueco_izq= NULL;
+
+	for(int i=0; i<list_size(lista_huecos_libres);i++){
+		t_hueco_libre* hueco= list_get(lista_huecos_libres,i);
+
+		if(hueco->base + hueco->tamanio == hueco_libre->base){
+			hueco_izq = hueco;
+			break;
+		}
+
 	}
 
-	seg = list_remove_by_condition(proceso->contexto->tabla_segmentos,mismo_seg);
+	t_hueco_libre* hueco_der= NULL;
+	for(int i=0; i<list_size(lista_huecos_libres);i++){
+		t_hueco_libre* hueco =list_get(lista_huecos_libres,i);
 
-	//stick donde se encuentra
-	int id_stick;
+		if(hueco_libre->base + hueco_libre->tamanio == hueco->base){
+			hueco_der = hueco;
+			break;
+		}
+	}
 
 
+	//fusionar
+	if(hueco_izq != NULL && hueco_der!= NULL){
+		
+		hueco_izq->tamanio += (hueco_libre->tamanio + hueco_der->tamanio);
+		
+		bool mismo_der(void* elemento){
+			return elemento == hueco_der; 
+		}
 
+		lista_remove_and_destroy_by_condition(lista_huecos_libres,mismo_der,free);
+
+		free(hueco_libre);
+
+	}else if (hueco_izq != NULL){
+		hueco_izq->tamanio += hueco_libre->tamanio;
+		free(hueco_libre);
+
+	} else if(hueco_der != NULL){
+
+		hueco_libre->tamanio += hueco_der->tamanio;
+
+		bool mismo_der(void* elemento){
+			return elemento == hueco_der; //no se si lo tomara
+			//capaz tenga que transformarlo a la estructura esa
+		}
+
+		list_remove_and_destroy_by_condition(lista_huecos_libres, mismo_der,free);
+
+		list_add(lista_huecos_libres,hueco_libre);
+
+	}else{
+		list_add(lista_huecos_libres, hueco_libre);
+	}
+
+	free(seg);
 
 }
+
 
 t_memory_stick* busca_stick(t_segmento* seg){
 
@@ -562,7 +628,7 @@ void* atender_scheduler(void* socket){
 				uint32_t* tamanio = list_get(datos, 2);
 
 				//mas jaja, falta crearlo  
-				int resultado = crear_segmento(*pid, *id_segmento,*tamanio);
+				int resultado = crear_segmento(*pid, *id_segmento,*tamanio,socket_scheduler);
 
 				list_destroy_and_destroy_elements(datos,free);
 
