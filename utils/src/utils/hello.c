@@ -138,8 +138,8 @@ void enviar_info_memory_stick(t_memory_stick* memory_stick, int socket){
 	agregar_a_paquete(paquete_stick,&memory_stick->id,sizeof(int));
 	agregar_a_paquete(paquete_stick,&memory_stick->tamanio,sizeof(uint32_t));
 	agregar_a_paquete(paquete_stick,&memory_stick->offset_base,sizeof(uint32_t));
-	agregar_a_paquete(paquete_stick,&memory_stick->puerto,sizeof(int));
-	agregar_a_paquete(paquete_stick,memory_stick->ip,sizeof(strlen((memory_stick->ip)+1)));
+	agregar_a_paquete(paquete_stick,memory_stick->puerto,strlen(memory_stick->puerto));
+	agregar_a_paquete(paquete_stick,memory_stick->ip,strlen((memory_stick->ip)+1));
 	
 	enviar_paquete(paquete_stick, socket);
 	eliminar_paquete(paquete_stick);
@@ -152,13 +152,13 @@ t_memory_stick* recibir_info_memory_stick(int socket){
 	int* id = list_get(elementos,0);
 	uint32_t* tamanio = list_get(elementos,1);
 	uint32_t* offset_base = list_get(elementos,2);
-	int* puerto = list_get(elementos,3);
+	char* puerto = list_get(elementos,3);
 	char* ip = list_get(elementos,4);
 	
 	stick->id = *id;
 	stick->tamanio = *tamanio;
 	stick->offset_base= *offset_base;
-	stick->puerto = *puerto;
+	stick->puerto = strdup(puerto);
 	stick->ip = strdup(ip);
 	stick->socket = -1;
 	

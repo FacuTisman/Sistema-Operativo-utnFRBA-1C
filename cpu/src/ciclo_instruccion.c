@@ -202,59 +202,29 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
                 break;
             }
 
-
-            // 1. Se le pide al KM que lea desde la dirección física de origen
-
-            t_paquete* paquete_lectura = crear_paquete(LEER_MEMORIA);
-
-            agregar_a_paquete(paquete_lectura, &dir_fisica_origen, sizeof(uint32_t));
-            agregar_a_paquete(paquete_lectura, &tamanio, sizeof(uint32_t));
-
-            enviar_paquete(paquete_lectura, socket_memory_stick); //falta implementar para que obtenga el socket
-            eliminar_paquete(paquete_lectura);
-
-            int cod_respuesta_lectura = recibir_operacion(socket_memory_stick);
-
-            if (cod_respuesta_lectura != RESPUESTA_LEER_MEMORIA) {
-                log_error(logger_cpu, "PID: %d - COPY_MEM - Error al leer memoria. Código recibido: %d", contexto->pid, cod_respuesta_lectura);
+            void* valor_leido = leer_de_sticks_responsables(dir_fisica_origen, tamanio);
+            if(valor_leido == NULL) {
                 enviar_a_scheduler(contexto->pid, SEG_FAULT, socket_scheduler);
                 seguir_ejecutando = false;
-                pc_modificado = true;
                 break;
             }
+            
+            uint32_t valor = 0;
+            memcpy(&valor, valor_leido, tamanio);
 
-            t_list* paquete_leido = recibir_paquete(socket_memory_stick);
+            bool ok = escribir_en_sticks_responsables(dir_fisica_destino,tamanio,valor);
 
-            void* datos_leidos = list_get(paquete_leido, 0);
-
-
-
-            // 2. Se le pide al KM que escriba esos datos en la dirección física de destino
-            t_paquete* paquete_escritura = crear_paquete(ESCRIBIR_MEMORIA);
-
-            agregar_a_paquete(paquete_escritura, &dir_fisica_destino, sizeof(uint32_t));
-            agregar_a_paquete(paquete_escritura, &tamanio, sizeof(uint32_t));
-            agregar_a_paquete(paquete_escritura, datos_leidos, tamanio);
-
-            enviar_paquete(paquete_escritura, socket_memory_stick); //falta implementar para que obtenga el socket
-            eliminar_paquete(paquete_escritura);
-
-            list_destroy_and_destroy_elements(paquete_leido, free);
-
-            int cod_respuesta_escritura = recibir_operacion(socket_memory_stick);
-
-            if (cod_respuesta_escritura != RESPUESTA_ESCRIBIR_MEMORIA) {
-                log_error(logger_cpu, "PID: %d - COPY_MEM - Error al escribir memoria. Código recibido: %d", contexto->pid, cod_respuesta_escritura);
+            if (!ok) {
                 enviar_a_scheduler(contexto->pid, SEG_FAULT, socket_scheduler);
                 seguir_ejecutando = false;
-                pc_modificado = true;
+                break;
             }
-            
-            t_list* paquete_respuesta_escritura = recibir_paquete(socket_memory_stick);
-            list_destroy_and_destroy_elements(paquete_respuesta_escritura, free);
-
-            log_info(logger_cpu, "PID: %d - COPY_MEM - Copia de memoria exitosa. Origen física: %u - Destino física: %u - Tamaño: %u",
+            else{
+                log_info(logger_cpu, "PID: %d - COPY_MEM - Copia de memoria exitosa. Origen física: %u - Destino física: %u - Tamaño: %u",
                     contexto->pid, dir_fisica_origen, dir_fisica_destino, tamanio);
+            }
+
+            
             
             break;
             
@@ -274,30 +244,24 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
                 seguir_ejecutando = false;
                 break;
             }
-            enviar_a_sticks_responsables(dir_fisica, tam_registro);
 
+            void* valor_leido = leer_de_sticks_responsables(dir_fisica, tam_registro);
+            if(valor_leido == NULL) {
+                enviar_a_scheduler(contexto->pid, SEG_FAULT, socket_scheduler);
+                seguir_ejecutando = false;
+                break;
+            }
             
+            uint32_t valor = 0;
+            memcpy(&valor, valor_leido, tam_registro);
+            
+            asignar_registro(contexto, reg_datos, valor);
 
-            t_paquete* paquete = crear_paquete(cod_op); 
-            agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
-            agregar_a_paquete(paquete, &tam_registro,    sizeof(uint32_t));
-
-            enviar_paquete(paquete, socket_memory_stick); //falta implementar para que obtenga el socket
-            eliminar_paquete(paquete);
-
-            recibir_operacion(socket_memory_stick);
-
-            t_list* paquete_recibido = recibir_paquete(socket_memory_stick);
-
-            uint32_t valor_leido = *(uint32_t*) list_get(paquete_recibido, 0);
-
-            list_destroy_and_destroy_elements(paquete_recibido, free);
-
-            asignar_registro(contexto, reg_datos, valor_leido);
+            free(valor_leido);
 
             log_info(logger_cpu, "PID: %d - MOV_IN - Dirección lógica: %u traducida a física: %u - Valor leído: %u",
-                    contexto->pid, dir_logica, dir_fisica, valor_leido);
-
+                    contexto->pid, dir_logica, dir_fisica, valor);
+            
             break;
         }
         case MOV_OUT:{
@@ -317,20 +281,16 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
                 break;
             }
 
-            t_paquete* paquete = crear_paquete(CPU_ESCRIBIR_MEMORIA);
-
-            agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
-            agregar_a_paquete(paquete, &valor_a_escribir, sizeof(uint32_t));
-            agregar_a_paquete(paquete, &tam_regisro, sizeof(uint32_t));
-            enviar_paquete(paquete,socket_memory_stick); //falta implementar para que obtenga el socket
-
-            codigo_recibido=recibir_operacion(socket_memory_stick);
-            
-            
-            t_list* paquete_recibido = recibir_paquete(socket_memory);
-            int* resultado= list_get(paquete_recibido, 0);
-            list_destroy_and_destroy_elements(paquete_recibido, free);
-            //CONTINUAR CON LA LOGICA DE VER SI SE ESCRIBIO BIEN O NO, POR AHORA ASUMIMOS QUE SI
+            bool ok = escribir_en_sticks_responsables(dir_fisica, tam_registro, (void*)valor_a_escribir);
+            if (!ok) {
+                enviar_a_scheduler(contexto->pid, SEG_FAULT, socket_scheduler);
+                seguir_ejecutando = false;
+                break;
+            }
+            else{
+                log_info(logger_cpu, "PID: %d - MOV_OUT - Dirección lógica: %u traducida a física: %u - Valor escrito: %u",
+                    contexto->pid, dir_logica, dir_fisica, valor_a_escribir);
+            }
             
 
             break;
@@ -679,61 +639,105 @@ uint32_t obtener_tamanio_registro(const char* registro) {
     return 0; // registro desconocido
 }
 
+t_memory_stick* buscar_stick_por_dir(uint32_t dir_fisica) {
+    t_memory_stick* stick_encontrado = NULL;
 
-void enviar_a_sticks_responsables(uint32_t dir_fisica,uint32_t tam_registro)
-{
-    pthread_mutex_lock(&mutex_lista_ms);
-    
-        for(int i=0; i < list_size(lista_memory_sticks);i++){
-            t_memory_stick* memory_stick=list_get(lista_memory_sticks,i);
-            uint32_t offset_base = memory_stick->offset_base;
-            uint32_t tamanio = memory_stick->tamanio;
-            
-            if(dir_fisica >=offset_base && dir_fisica < offset_base+tamanio){
-                
-                if((dir_fisica+tam_registro) <= (offset_base+tamanio)){
-                    t_paquete* paquete_escritura = crear_paquete(ESCRIBIR_MEMORIA);
-
-                    agregar_a_paquete(paquete_escritura, &dir_fisica, sizeof(uint32_t));
-                    agregar_a_paquete(paquete_escritura, &tam_registro, sizeof(uint32_t));
-                    enviar_paquete(paquete_escritura, memory_stick->socket); 
-                    eliminar_paquete(paquete_escritura);
-                    
-                }
-                else{
-                    uint32_t tam=(offset_base+tamanio)-dir_fisica;
-                    t_paquete* paquete_escritura = crear_paquete(ESCRIBIR_MEMORIA);
-                    agregar_a_paquete(paquete_escritura, &dir_fisica, sizeof(uint32_t));
-                    agregar_a_paquete(paquete_escritura, &tam, sizeof(uint32_t));
-                    enviar_paquete(paquete_escritura, memory_stick->socket);
-                    eliminar_paquete(paquete_escritura);
-                    int j=1;
-                    
-                    while(offset_base < (dir_fisica+tam_registro)){
-                        t_memory_stick* proximo_stick=list_get(lista_memory_sticks,i+j);
-                        offset_base = proximo_stick->offset_base;
-                        tamanio = proximo_stick->tamanio;
-                        
-                        if((dir_fisica+tam_registro) >= (offset_base + tamanio)){
-                            t_paquete* paquete_escritura = crear_paquete(ESCRIBIR_MEMORIA);
-                            agregar_a_paquete(paquete_escritura, &proximo_stick->offset_base, sizeof(uint32_t));
-                            agregar_a_paquete(paquete_escritura, &proximo_stick->tamanio, sizeof(uint32_t));
-                            enviar_paquete(paquete_escritura, proximo_stick->socket);
-                            eliminar_paquete(paquete_escritura);
-                        }
-                        else{
-                            uint32_t tamanio_final= (dir_fisica+tam_registro) - proximo_stick->offset_base;
-                            t_paquete* paquete_escritura = crear_paquete(ESCRIBIR_MEMORIA);
-                            agregar_a_paquete(paquete_escritura, &proximo_stick->offset_base, sizeof(uint32_t));
-                            agregar_a_paquete(paquete_escritura, &tamanio_final, sizeof(uint32_t));
-                            enviar_paquete(paquete_escritura, proximo_stick->socket);
-                            eliminar_paquete(paquete_escritura);
-                        }
-                        j++;
-                    }                                        
-                }
-                break;
-            }                
+    pthread_mutex_lock(&mutex_lista_ms); // CANDADO SOLO ACÁ
+    for(int i = 0; i < list_size(lista_memory_sticks); i++) {
+        t_memory_stick* ms = list_get(lista_memory_sticks, i);
+        if(dir_fisica >= ms->offset_base && dir_fisica < (ms->offset_base + ms->tamanio)) {
+            stick_encontrado = ms;
+            break;
         }
-    pthread_mutex_unlock(&mutex_lista_ms);
+    }
+    pthread_mutex_unlock(&mutex_lista_ms); // SE LIBERA AL INSTANTE
+
+    return stick_encontrado;
+}
+
+void* leer_de_sticks_responsables(uint32_t dir_fisica, uint32_t tam_registro) {
+    void* buffer_final = malloc(tam_registro);
+    uint32_t bytes_obtenidos = 0;
+    uint32_t dir_actual = dir_fisica;
+
+    while (bytes_obtenidos < tam_registro) {
+        t_memory_stick* stick = buscar_stick_por_dir(dir_actual); // lock corto, solo acá
+
+        if (stick == NULL) {
+            log_error(logger_cpu, "Dirección %u fuera de rango", dir_actual);
+            free(buffer_final);
+            return NULL;
+        }
+
+        uint32_t bytes_restantes = tam_registro - bytes_obtenidos;
+        uint32_t bytes_disponibles = (stick->offset_base + stick->tamanio) - dir_actual;
+        uint32_t bytes_a_pedir = bytes_restantes < bytes_disponibles ? bytes_restantes : bytes_disponibles;
+
+        // send/recv sin el mutex tomado
+        t_paquete* paquete = crear_paquete(CPU_LEER_MEMORIA);
+        agregar_a_paquete(paquete, &dir_actual, sizeof(uint32_t));
+        agregar_a_paquete(paquete, &bytes_a_pedir, sizeof(uint32_t));
+        enviar_paquete(paquete, stick->socket);
+        eliminar_paquete(paquete);
+
+        if (recibir_operacion(stick->socket) != MEMORIA_LEIDA) {
+            log_error(logger_cpu, "Error leyendo de stick");
+            free(buffer_final);
+            return NULL;
+        }
+
+        t_list* datos = recibir_paquete(stick->socket);
+        memcpy((char*)buffer_final + bytes_obtenidos, list_get(datos, 0), bytes_a_pedir);
+        list_destroy_and_destroy_elements(datos, free);
+
+        bytes_obtenidos += bytes_a_pedir;
+        dir_actual += bytes_a_pedir;
+    }
+    return buffer_final;
+}
+
+bool escribir_en_sticks_responsables(uint32_t dir_fisica, uint32_t tam_registro, void* valor_a_escribir) {
+    uint32_t bytes_escritos = 0;
+    uint32_t dir_actual = dir_fisica;
+
+    while (bytes_escritos < tam_registro) {
+        t_memory_stick* stick = buscar_stick_por_dir(dir_actual); // lock corto, solo acá
+
+        if (stick == NULL) {
+            log_error(logger_cpu, "Dirección %u fuera de rango al escribir", dir_actual);
+            return false;
+        }
+
+        uint32_t bytes_restantes = tam_registro - bytes_escritos;
+        uint32_t bytes_disponibles = (stick->offset_base + stick->tamanio) - dir_actual;
+
+        uint32_t bytes_a_escribir;
+        if (bytes_restantes < bytes_disponibles) {
+            bytes_a_escribir = bytes_restantes;
+        } else {
+            bytes_a_escribir = bytes_disponibles;
+        }
+
+        void* slice = (char*)valor_a_escribir + bytes_escritos;
+
+        // send/recv sin el mutex tomado
+        t_paquete* paquete = crear_paquete(CPU_ESCRIBIR_MEMORIA);
+        agregar_a_paquete(paquete, &dir_actual, sizeof(uint32_t));
+        agregar_a_paquete(paquete, slice, bytes_a_escribir);             
+        agregar_a_paquete(paquete, &bytes_a_escribir, sizeof(uint32_t));
+        enviar_paquete(paquete, stick->socket);
+        eliminar_paquete(paquete);
+
+        if (recibir_operacion(stick->socket) != MEMORIA_ESCRITA) {
+            log_error(logger_cpu, "Error escribiendo en stick");
+            return false;
+        }
+        t_list* ok = recibir_paquete(stick->socket);
+        list_destroy_and_destroy_elements(ok, free);
+
+        bytes_escritos += bytes_a_escribir;
+        dir_actual     += bytes_a_escribir;
+    }
+
+    return true;
 }

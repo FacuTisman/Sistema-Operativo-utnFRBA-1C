@@ -14,6 +14,7 @@ void procesar_lectura_memoria(int);
 void procesar_escritura_memoria(int);
 
 sem_t sem_offset;
+pthread_mutex_t mutex_offset_obtenido=PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_espacio_memoria= PTHREAD_MUTEX_INITIALIZER;
 int main(int argc, char* argv[]) {
 
@@ -147,7 +148,9 @@ void* atender_pedidos_km(void* arg) {
 			case OFFSET_MEMORY_STICK:{
 				t_list* paquete_offset= recibir_paquete(socket_km);
 				uint32_t* offset=list_get(paquete_offset,0);
-				mi_offset_base =*offset;
+				pthread_mutex_lock(&mutex_offset_obtenido);
+					mi_offset_base =*offset;
+				pthread_mutex_unlock(&mutex_offset_obtenido);
 
 				list_destroy_and_destroy_elements(paquete_offset,free);
 				sem_post(&sem_offset);
@@ -171,8 +174,11 @@ void procesar_lectura_memoria(int socket_peticion) {
     list_destroy_and_destroy_elements(paquete_leer, free);
 
     void* buffer = malloc(tamanio_a_leer);
-    uint32_t dir_fisica_local = dir_fisica_global - mi_offset_base;
-    
+
+	pthread_mutex_lock(&mutex_offset_obtenido);
+    	uint32_t dir_fisica_local = dir_fisica_global - mi_offset_base;
+    pthread_mutex_unlock(&mutex_offset_obtenido);
+
 	log_info(logger_stick, "## Lectura de %u bytes", tamanio_a_leer);
 
 	if (dir_fisica_local + tamanio_a_leer > cantidad_memoria) {
@@ -204,7 +210,10 @@ void procesar_escritura_memoria(int socket_peticion){
 
 	
 	log_info(logger_stick, "## Escritura de %u bytes", tamanio_a_escribir);
-	uint32_t dir_fisica_local = dir_fisica_global - mi_offset_base;
+
+	pthread_mutex_lock(&mutex_offset_obtenido);
+		uint32_t dir_fisica_local = dir_fisica_global - mi_offset_base;
+	pthread_mutex_unlock(&mutex_offset_obtenido);
 
 	if (dir_fisica_local + tamanio_a_escribir > cantidad_memoria) {
 		log_error(logger_stick, "Acceso fuera de rango: local=%u tam=%u cap=%u",

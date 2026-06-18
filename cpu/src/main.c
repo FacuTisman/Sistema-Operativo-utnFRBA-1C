@@ -3,7 +3,7 @@
 extern t_log* logger_cpu;
 
 void* atender_pedidos_km(void*);
-pthread_mutex_t mutex_lista_ms = PTHREAD_MUTEX_INITIALIZER
+pthread_mutex_t mutex_lista_ms = PTHREAD_MUTEX_INITIALIZER;
 
 
 int main(int argc, char* argv[]) {
@@ -36,21 +36,13 @@ int main(int argc, char* argv[]) {
     log_info(logger_cpu,"Conectado al kernel memory");
 
     //con este hilo recibe los sticks que debe conectarse
-    
+    int* socket_memory = malloc(sizeof(int));
+    *socket_memory=conexion_memory;
+
     pthread_t hilo_atender_km;
-    pthread_create(&hilo_atender_km, NULL, atender_pedidos_km, &conexion_memory);
+    pthread_create(&hilo_atender_km, NULL, atender_pedidos_km, socket_memory);
     pthread_detach(hilo_atender_km);
 
-    
-
-
-    //conexion 3 memory stick
-    
-    char* ip_memory_stick = config_get_string_value(config, "IP_MEMORY_STICK");
-    char* puerto_memory_stick = config_get_string_value(config,"PUERTO_MEMORY_STICK");
-    int conexion_memory_stick = crear_conexion(ip_memory_stick,puerto_memory_stick, CPU);
-    enviar_id(conexion_memory_stick,id_cpu);
-    log_info(logger_cpu,"Conectado al memory stick");
     
 
     //Cliente
