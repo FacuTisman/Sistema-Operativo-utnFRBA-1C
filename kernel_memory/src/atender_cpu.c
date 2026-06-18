@@ -1,0 +1,156 @@
+
+#include "atender_cpu.h"
+
+void* atender_cpu(void* socket){
+	int socket_cliente = *(int *)socket;
+	
+	free(socket);
+	//int* socket_cliente = socket;
+
+	while(1){
+		int cod_op = recibir_operacion(socket_cliente);
+		switch (cod_op) {
+		case OBTENER_INSTRUCCION:
+			buscar_instruccion(socket_cliente);
+			break;
+			
+		case OBTENER_CONTEXTO:
+			obtener_contexto(socket_cliente);
+			break;
+
+		case ACTUALIZAR_CONTEXTO:
+			actualizar_contexto(socket_cliente);
+			break;
+		
+		case -1:
+			
+			log_error(memory_logger, "el cliente se desconecto. Terminando servidor");
+			exit(EXIT_FAILURE);
+			break;
+		default:
+			log_warning(memory_logger, "Operacion desconocida para CPU");
+			break;
+		}
+	}
+
+	//log_warning(memory_logger, "CPU desconectada");
+	//liberar_conexion(socket_cliente); 
+
+}
+
+void buscar_instruccion(int socket_cliente) {
+    t_list* datos = recibir_paquete(socket_cliente);
+    u_int32_t* pc  = list_get(datos, 0);
+    int* pid = list_get(datos, 1);
+
+    int valor_pc  = *pc;
+    int valor_pid = *pid;
+    list_destroy_and_destroy_elements(datos, free);
+
+    log_info(memory_logger, "Buscando proceso PID: %d PC: %d", valor_pid, valor_pc);
+
+	pthread_mutex_lock(&mutex_procesos);
+    	t_proceso* proceso = buscar_proceso(valor_pid);
+	pthread_mutex_unlock(&mutex_procesos);
+    if (proceso == NULL) {
+        log_error(memory_logger, "Proceso NULL para PID %d", valor_pid);
+        return;
+    }
+
+    
+
+    if (proceso->path_instrucciones == NULL) {
+        log_error(memory_logger, "path_instrucciones es NULL para PID %d", valor_pid);
+        return;
+    }
+
+	//leer la instruccion del numero "pc" del archivo
+	char* instruccion = obtener_instruccion(proceso->path_instrucciones, valor_pc);
+	
+	log_info(memory_logger, "## PID: %d - Obtener instrucción: %d - Instrucción: %s",
+             valor_pid, valor_pc, instruccion);
+
+	//mandar la instrucción a la CPU
+
+	t_paquete* paquete =crear_paquete(OBTENER_INSTRUCCION);
+	agregar_a_paquete(paquete,instruccion,strlen(instruccion) + 1);
+	enviar_paquete(paquete, socket_cliente);
+	eliminar_paquete(paquete);
+
+	free(instruccion);
+
+}
+
+void obtener_contexto(int socket_cliente){
+
+	//Tomar los datos de un paquete
+	t_list* datos = recibir_paquete(socket_cliente);
+
+	int* pid = list_get(datos,0);
+
+	pthread_mutex_lock(&mutex_procesos);
+		t_proceso* proceso = buscar_proceso(*pid);
+	pthread_mutex_unlock(&mutex_procesos);
+	enviar_contexto(proceso->contexto, socket_cliente);
+
+	log_info(memory_logger, "## PID: %d - Contexto enviado", *pid);
+	list_destroy_and_destroy_elements(datos, free);
+}
+
+void actualizar_contexto(int socket_cliente){
+	t_contextoEjecucion* contexto_nuevo= recibir_contexto(socket_cliente);
+
+	pthread_mutex_lock(&mutex_procesos);
+		t_proceso* proceso1 = buscar_proceso(contexto_nuevo->pid);
+	pthread_mutex_unlock(&mutex_procesos);
+	memcpy(proceso1->contexto,contexto_nuevo,sizeof(t_contextoEjecucion));
+
+	log_info(memory_logger,"## PID: %d - Contexto actualizado", contexto_nuevo->pid);
+
+}
+
+char* obtener_instruccion(char* path, int numero_linea){
+	FILE* archivo = fopen(path, "r");
+	if (archivo == NULL){
+		log_error(memory_logger,"No se pudo abrir el archivo");
+		exit(EXIT_FAILURE);
+	}
+
+	char* linea = NULL;
+	size_t longitud = 0;
+	int linea_actual=0;
+
+	while (getline(&linea,&longitud,archivo)!=-1){
+		
+		if(linea_actual==numero_linea){
+			linea[strcspn(linea,"\n")] = '\0';
+			fclose(archivo);
+			return linea;
+		}
+		linea_actual++;
+	}
+
+	fclose(archivo);
+	free(linea);
+
+	return strdup("exit");;
+}
+
+
+t_proceso* buscar_proceso(int pid_buscado){
+	
+	bool el_proceso(void* elemento){
+		t_proceso* proceso = (t_proceso*) elemento;
+		return proceso->pid == pid_buscado;
+	}
+
+	t_proceso* resultado = list_find(lista_procesos, el_proceso);
+
+	if(resultado==NULL){
+		log_error(memory_logger, "NO ENCONTRE PROCESO con PID %d", pid_buscado);
+    	return NULL;	
+	}
+
+	return resultado;
+}
+

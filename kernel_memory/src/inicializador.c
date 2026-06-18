@@ -8,13 +8,15 @@ char* PUERTO_ESCUCHA;
 char* LOG_LEVEL;
 int server_kernel_memory;
 char* SCRIPTS_BASEPATH;
-t_list* lista_procesos;
+
 pthread_mutex_t  mutex_procesos= PTHREAD_MUTEX_INITIALIZER;
 
-t_list*         lista_memory_sticks;
+t_list* lista_memory_stick;
+t_list* lista_huecos_libres;
+t_list* lista_procesos;
 pthread_mutex_t mutex_memoria;
-int             SEGMENT_MAX_SIZE;
-char*           ALLOCATION_STRATEGY;
+int SEGMENT_MAX_SIZE;
+char* ALLOCATION_STRATEGY;
 
 
 void incializar_logs(){

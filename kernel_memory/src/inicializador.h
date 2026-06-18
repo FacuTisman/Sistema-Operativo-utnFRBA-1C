@@ -23,13 +23,6 @@ typedef struct{
 
 
 typedef struct {
-    int id;
-    int socket;
-    uint32_t tamanio;
-    uint32_t offset_base;
-}t_memory_stick;
-
-typedef struct {
     uint32_t base;
     uint32_t tamanio;
     int id_stick;
@@ -39,8 +32,6 @@ extern t_list* lista_memory_stick;
 extern t_list* lista_huecos_libres; 
 extern int SEGMENT_MAX_SIZE;
 extern char* ALLOCATION_STRATEGY;
-
-
 
 //socket
 extern int server_kernel_memory;
