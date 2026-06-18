@@ -228,7 +228,7 @@ int crear_segmento(int pid, int id_segmento, uint32_t tamanio,int socket_schedul
 	t_proceso* proceso = buscar_proceso(pid);
 
 	//se mando el segmento a la tabla de procesos
-	list_add(proceso->contexto->tabla_segmentos,seg);
+	list_add(proceso->contexto->tabla_segmentos,segmento);
 
 	log_info(memory_logger,"...",);
 
@@ -338,22 +338,74 @@ void elimnar_segmento(int pid, int id_segmento){
 }
 
 
-t_memory_stick* busca_stick(t_segmento* seg){
+t_memory_stick* busca_stick(uint32_t dir_fisica){
 
 	for(int i=0; i<list_size(lista_memory_stick);i++){
 	
 		t_memory_stick* stick=list_get(lista_memory_stick,i);
-		
-		//if(seg->)
 
-		if(seg->limite ){
-
+		if(dir_fisica <= stick->offset_base + stick->tamanio){
+			return stick;
 		}
-
 
 	}
 
+	return NULL;
+
 }
+
+void leer_dato(uint32_t dir_fisica, uint32_t tamanio ){
+
+	void* buffer =malloc(tamanio);
+	
+	unint32_t leido =0;
+
+	while(leido < tamanio){
+
+		t_memory_stick* stick =buscar_stick(dir_fisica + leido);
+
+		if (stick == NULL){
+			free(buffer);
+			return;
+		}
+
+		uint32_t disponible_en_stick = (stick->offset_base + stick->tamanio) - dir_fisica;
+
+		uint32_t leer =MIN(tamanio - leido,disponible_en_stick);
+
+		//llevar eso a memory stick
+		t_paquete* paquete = crear_paquete(LEER_MEMORIA);
+		uint32_t dir_mandar = dir_fisica + leido;
+		agregar_a_paquete(paquete, &dir_mandar, sizeof(uint32_t));
+		agregar_a_paquete(paquete,&leer, sizeof(uint32_t));
+		enviar_paquete(paquete, stick->socket); //luego veo esto, esta bien el socket o puerto ?
+		eliminar_paquete(paquete);
+		
+		//aca viene stick
+		t_list* respuesta = recibir_paquete(stick->socket);
+		void* byte_leidos = list_get(respuesta,0);
+		memcpy((char*)buffer + leido, byte_leidos,leer);
+		//memcpy (destino, origne, cantidad de bytes);
+		list_destroy_and_destroy_elements(respuesta,free);
+
+		leido += leer;
+
+	}
+
+	//capaz esto lo ponga en el switch 
+	log_info(memory_logger, "PID...");
+
+	//Esto lo toma el scheduler (falta esto )
+	t_paquete* paquete_respuesta = crear_paquete(MEMORIA_LEIDA);
+    agregar_a_paquete(paquete_respuesta, buffer, tamanio);
+    enviar_paquete(paquete_respuesta, socket_scheduler);
+    eliminar_paquete(paquete_respuesta);
+
+	free(buffer);
+
+
+}
+
 
 //Suspension de proceso
 /*
@@ -399,7 +451,47 @@ t_memory_stick* busca_stick(t_segmento* seg){
 
 */
 
+void escribir_dato(uint32_t dir_fisica, uint32_t tamanio, void* contenido){
 
+	uint32_t escrito =0;
+
+	while(escrito < tamanio){
+
+		t_memory_stick* stick = buscar_stick(dir_fisica+escrito);
+
+        if (stick == NULL){
+            return;
+        }
+
+		uint32_t disponible_en_stick = (stick->offset_base + stick->tamanio) - dir_fisica;
+
+		uint32_t escribir = min(tamanio-escrito, disponible_stick);
+
+		//pa stick
+		t_paquete* paquete = crear_paquete(ESCRIBIR_MEMORIA);
+		uint32_t dir_mandar = dir_fisica + escrito;
+
+		agregar_a_paquete(paquete,&dir_mandar, sizeof(uint32_t));
+		agregar_a_paquete(paquete, (char*)contenido + escrito);
+		agregar_a_paquete(paquete, &escribir,sizeof(uint32_t));
+
+		enviar_paquete(paquete, stick->socket);
+		eliminar_paquete(paquete);
+
+		//vendria algo de stick ?
+		recibir_paquete(stick->socket);
+		//luego agrego lo que faltaría
+
+	}
+
+	log_info(memory_logger,"..");
+
+	t_paquete* respuesta =crear_paquete(MEMORIA_ESCRITA);
+	//faltaria enviarle datos ??
+	enviar_paquete(respuesta,socket_scheduler);
+	eliminar_paquete(respuesta);
+
+}
 
 
 
@@ -639,6 +731,22 @@ void* atender_scheduler(void* socket){
 
 				break;
 			case ELIMINAR_SEGMENTO:
+				break;
+				leer_dato();
+
+			case ESCRIBIR_DATO:
+				break;
+				t_list* datos recibir_paquete(socket_scheduler);
+
+				uint32_t* dir_fisica=list(datos,1);
+				void* contenido = list_get(datos,2);
+				uint32_t* tamanio = list_get(datos,3);
+
+				escribir_dat(*dir_fisica,*tamanio,contenido);
+
+				list_destroy_and_destroy_elements(datos,free);
+
+			case LEER_DATO:
 				break;
 			case -1:
 				log_error(memory_logger, "el cliente se desconecto. Terminando servidor");
