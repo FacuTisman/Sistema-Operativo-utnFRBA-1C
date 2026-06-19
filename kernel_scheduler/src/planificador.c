@@ -8,7 +8,7 @@ t_queue *cola_blocked_susp = NULL;
 t_queue *cola_ready_susp = NULL;
 t_queue **array_cmn = NULL;
 t_queue *cola_entrada_blocked=NULL;
- 
+
 
 sem_t sem_hay_proceso_en_new;
 sem_t sem_cpu_libre;
@@ -623,12 +623,17 @@ t_pcb* seleccionar_proceso(char* algoritmo)
     return NULL;
 }
 
+// En los algoritmos de FIFO y RR la prioridad no tendrá injerencia alguna, mientras que en el algoritmo de Colas Multinivel, al momento de llegar un Proceso, y si el desalojo entre colas está habilitado, se deberá validar si se encuentra ejecutando un Proceso con menor prioridad. En caso de que así sea, se deberá desalojar al Proceso menos prioritario para darle lugar al más prioritario que acaba de llegar.
+
 t_pcb* seleccionar_proceso_cmn(){
 
-    for(int i = 0; i < cantidad_colas; i ++){
+    
+        for(int i = 0; i < cantidad_colas; i ++){
+        
         pthread_mutex_lock(&array_mutex_cmn[i]);
             t_pcb* proceso_obtenido = queue_pop(array_cmn[i]);
         pthread_mutex_unlock(&array_mutex_cmn[i]);
+        
         if(proceso_obtenido != NULL){
             return proceso_obtenido;
         }

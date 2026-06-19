@@ -43,7 +43,7 @@ int main(int argc, char* argv[]) {
     pthread_create(&hilo_atender_km, NULL, atender_pedidos_km, socket_memory);
     pthread_detach(hilo_atender_km);
 
-    
+    conectar_con_memory_sticks_existentes();
 
     //Cliente
     
