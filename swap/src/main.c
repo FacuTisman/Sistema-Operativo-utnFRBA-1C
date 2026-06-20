@@ -16,7 +16,7 @@ int main(int argc, char* argv[]) {
     static FILE* archivo_swap = NULL;
     //Inciar logger y config
 
-    logger_swap = log_create("swap.log","SWAR_LOGGER",1,LOG_LEVEL_INFO);
+    logger_swap = log_create("swap.log","SWAP_LOGGER",1,LOG_LEVEL_INFO);
     config = config_create(argv[1]);
 
     //Cliente
@@ -27,7 +27,7 @@ int main(int argc, char* argv[]) {
     int tamanio_bloque= config_get_int_value(config, "BLOCK_SIZE");
     char* swap_ruta= config_get_string_value(config, "SWAP_FILE_PATH");
     
-    archivo_swap= fopen(swap_ruta,"r+");
+    archivo_swap= fopen(swap_ruta,"w+");
     if(archivo_swap==NULL){
         perror("Fallo la apertura del archivo swap.config");
         return EXIT_FAILURE;
@@ -55,7 +55,7 @@ int main(int argc, char* argv[]) {
         case ESCRIBIR_BLOQUE:
             void* contenido= list_get(datos,1);  
             fseek(archivo_swap, numero_bloque*tamanio_bloque,SEEK_SET);
-            fwrite(list_get(datos,1), 1, tamanio_bloque, archivo_swap);
+            fwrite(contenido, 1, tamanio_bloque, archivo_swap);
             enviar_confirmacion(conexion_km, SWAP_ESCRITA);
             list_destroy_and_destroy_elements(datos, free);
             break;
@@ -76,8 +76,6 @@ int main(int argc, char* argv[]) {
         default:
             log_warning(logger_swap,"Operacion desconocida");
             list_destroy_and_destroy_elements(datos, free);
-			liberar_conexion(conexion_km);
-            free()
             break;
         }
     }
