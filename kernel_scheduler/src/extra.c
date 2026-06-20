@@ -1,4 +1,5 @@
 #include "extra.h"
+sem_t sem_STD;
 
 void* atender_cpu(void* cpu_a_atender) {
     t_cpu* cpu = (t_cpu*) cpu_a_atender;
@@ -33,23 +34,27 @@ void* atender_cpu(void* cpu_a_atender) {
 
                 log_info(scheduler_logger, "## (%d) - Solicitó syscall: SLEEP", proceso->pid);
                 desalojar_cpu(cpu);
-                manejar_io(proceso, "SLEEP", ms);
+                manejar_io(proceso, "SLEEP", ms, 0);
                 break;
             }
 
             case SYSCALL_IO_STDIN: {
                 t_list* datos = recibir_paquete(cpu->socket_cpu);
-                //uint32_t* dir_logica = list_get(datos, 0); despues se lo envia al kernel_memory
+                uint32_t* dir_fis = list_get(datos, 0); 
                 uint32_t* tamanio    = list_get(datos, 1);
-
-                int tam= *tamanio;
+                
+                uint32_t dir_fisica = *dir_fis;
+                uint32_t tam= *tamanio;
                 list_destroy_and_destroy_elements(datos,free); 
 
                 log_info(scheduler_logger, "## (%d) - Solicitó syscall: STDIN", proceso->pid);
 
                 desalojar_cpu(cpu);
 
-                manejar_io(proceso, "STDIN", tam);
+                manejar_io(proceso, "STDIN", dir_fisica, tam);
+
+                
+            
                 break;
             }
 
@@ -65,6 +70,8 @@ void* atender_cpu(void* cpu_a_atender) {
                 desalojar_cpu(cpu);
 
                 manejar_io(proceso, "STDOUT", tam);
+                
+                sem_wait(sem_STD);
                 break;
             }
 
@@ -291,6 +298,10 @@ void manejar_compactacion(){
 
     suspender_todos_los_procesos();
     
+    t_paquete* solicitud_compactacion =crear_paquete(SOLICITAR_COMPACTACION);
+    pthread_mutex_lock(&mutex_conexion_memory);
+        enviar_paquete(solicitud_compactacion,conexion_memory);
+    pthread_mutex_lock(&mutex_conexion_memory);
     sem_wait(&sem_compactacion);
     sem_post(&sem_gate_planificador);
 }

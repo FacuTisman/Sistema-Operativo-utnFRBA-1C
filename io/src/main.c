@@ -101,16 +101,14 @@ void ejecutar_stdin(int pid, int cantidad){
 
     log_info(logger, "## PID: %d - Ingrese %d caracteres:", pid, cantidad);
 
-    char* buffer =calloc(cantidad + 1, 1);
+    char* leido;
+    leido= readline("> ");
 
-    if (buffer == NULL){
-        printf("no encontre palabra");
-        return;
-    }
+    char[cantidad]=leido;
 
-    fgets(buffer, cantidad + 1, stdin);
-    send(conexion_scheduler,buffer,cantidad,0);
-    free(buffer);
+    t_paquete* paquete =crear_paquete(SYSCALL_IO_STDIN);
+    agregar_a_paquete(paquete,leido,sizeof(strlen(cantidad)));
+    enviar_paquete(paquete, conexion_scheduler);
 }
 
 void ejecutar_stdout(int pid, int tamanio){

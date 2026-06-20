@@ -10,12 +10,6 @@ uint32_t tamanio_segmento_max = 4096; //
 int esperar_procesos_del_scheduler(int socket_scheduler){
     int op_code = recibir_operacion(socket_scheduler);
     
-    // Purgamos las interrupciones fantasmas (el maldito 29)
-    while (op_code == FIN_QUANTUM || op_code == 29) {
-        log_warning(logger_cpu, "Interrupción fantasma purgada.");
-        op_code = recibir_operacion(socket_scheduler);
-    }
-
     t_list* datos = recibir_paquete(socket_scheduler);
     int* pid_ptr = list_get(datos, 0);
     int pid = *pid_ptr;
@@ -30,12 +24,11 @@ t_contextoEjecucion* solicitar_contexto(int socket_memory, int pid){
     enviar_paquete(enviar_pid, socket_memory);
     eliminar_paquete(enviar_pid);
     
-    // PASAMOS POR EL ROUTER (Esto ataja los MS si los hay)
     int cod_op = recibir_operacion_km(socket_memory); 
     if(cod_op != CONTEXTO) {
         log_error(logger_cpu, "Esperaba CONTEXTO, llegó: %d", cod_op);
     }
-    // Como el router ya consumió el opcode (CONTEXTO), leemos el payload
+    
     t_contextoEjecucion* contexto_obtenido = recibir_contexto(socket_memory);
     
     return contexto_obtenido;
@@ -72,7 +65,7 @@ int check_interrupt(int socket_sc) {
     
     if(recv(socket_sc, &interrupcion, sizeof(int), MSG_PEEK | MSG_DONTWAIT) > 0) {
         
-        if (interrupcion == FIN_QUANTUM || interrupcion == 29 || interrupcion == COMPACTACION || interrupcion==48) {
+        if (interrupcion == FIN_QUANTUM || interrupcion == 54 || interrupcion == COMPACTACION || interrupcion==56 || interrupcion==DESALOJO_PRIORIDAD || interrupcion == 55) {
             recv(socket_sc, &interrupcion, sizeof(int), MSG_DONTWAIT);
             return interrupcion;
         }
@@ -90,7 +83,7 @@ char* fetch(t_contextoEjecucion* contexto, int socket_memory){
     enviar_paquete(paquete_instruccion, socket_memory);
     eliminar_paquete(paquete_instruccion);
 
-    // PASAMOS POR EL ROUTER 
+
     recibir_operacion_km(socket_memory);
 
     t_list* valores = recibir_paquete(socket_memory);
@@ -322,7 +315,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             
             int op_recibido = recibir_operacion(socket_scheduler);
             
-            while (op_recibido == FIN_QUANTUM || op_recibido == COMPACTACION) {
+            while (op_recibido == FIN_QUANTUM || op_recibido == 54) {
                 log_warning(logger_cpu, "Llegó FIN_QUANTUM mientras esperaba MUTEX");
                 interrupcion_pendiente = true;
                 // Volvemos a leer para agarrar la verdadera respuesta del MUTEX
@@ -387,11 +380,19 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             char* reg_dir = partes[1]; 
             char* reg_tam = partes[2];  
 
-            uint32_t dir_logica = obtener_registro(contexto, reg_dir);
+            uint32_t dir_fisica;
+            bool dir_valida = traducir_direccion_mmu(contexto, reg_dir, reg_tam, &dir_fisica);
+
+            if (!dir_valida) {
+                enviar_a_scheduler(contexto->pid, SEG_FAULT, socket_scheduler);
+                seguir_ejecutando = false;
+                break;
+            }
+
             uint32_t tamanio    = obtener_registro(contexto, reg_tam);
 
             t_paquete* paquete = crear_paquete(cod_op); 
-            agregar_a_paquete(paquete, &dir_logica, sizeof(uint32_t));
+            agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
             agregar_a_paquete(paquete, &tamanio,    sizeof(uint32_t));
             
             mandar_syscall(socket_scheduler, paquete);
@@ -404,11 +405,19 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             char* reg_dir = partes[1]; 
             char* reg_tam = partes[2];  
 
-            uint32_t dir_logica = obtener_registro(contexto, reg_dir);
+            uint32_t dir_fisica;
+            bool dir_valida = traducir_direccion_mmu(contexto, reg_dir, reg_tam, &dir_fisica);
+
+            if (!dir_valida) {
+                enviar_a_scheduler(contexto->pid, SEG_FAULT, socket_scheduler);
+                seguir_ejecutando = false;
+                break;
+            }
+
             uint32_t tamanio    = obtener_registro(contexto, reg_tam);
 
             t_paquete* paquete = crear_paquete(cod_op); 
-            agregar_a_paquete(paquete, &dir_logica, sizeof(uint32_t));
+            agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
             agregar_a_paquete(paquete, &tamanio,    sizeof(uint32_t));
             
             mandar_syscall(socket_scheduler, paquete);

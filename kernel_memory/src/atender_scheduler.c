@@ -134,6 +134,12 @@ void* atender_scheduler(void* socket){
 				list_destroy_and_destroy_elements(datos,free);
 				break;
 			}
+
+			case COMPACTACION_FINALIZADA:{
+				
+				
+
+			}
 			case -1:
 				log_error(memory_logger, "el cliente se desconecto. Terminando servidor");
 				exit(EXIT_FAILURE);
@@ -166,24 +172,18 @@ int crear_segmento(int pid, int id_segmento, uint32_t tamanio,int socket_schedul
 
 	t_hueco_libre* huecoLibre = seleccionar_hueco(tamanio);
 
+	uint32_t memoria_libre = tamanioMemoriaLibre();
+
 	//Es cuando surge la compactación
-	if (huecoLibre ==NULL){
+
+	if (huecoLibre ==NULL && memoria_libre>= tamanio){
 		//No tenemos un hueco contiguo
 
-		uint32_t memoria_libre = tamanioMemoriaLibre();
-
-		if(memoria_libre >= tamanio){
-
-			log_info(memory_logger, "sin espacio, solicitar compactacion");
-
-			t_paquete* paquete = crear_paquete(SOLICITAR_COMPACTACION);
-
-			enviar_paquete(paquete,socket_scheduler);
-
-			eliminar_paquete(paquete);
-
-		}		
-
+		log_info(memory_logger, "sin espacio, solicitar compactacion");
+		t_paquete* paquete = crear_paquete(SOLICITAR_COMPACTACION);
+		enviar_paquete(paquete,socket_scheduler);
+		eliminar_paquete(paquete);
+	
 	}
 
 	t_segmento* segmento = malloc(sizeof(t_segmento));
@@ -254,8 +254,6 @@ void eliminar_segmento(int pid, int id_segmento){
 	};
 
 	t_segmento* seg = list_remove_by_condition(proceso->contexto->tabla_segmentos, mismo_seg);
-
-
 
 	t_hueco_libre* hueco_libre = malloc(sizeof(t_hueco_libre));
 	hueco_libre->base = seg->base;
@@ -486,6 +484,37 @@ void escribir_dato(uint32_t dir_fisica, uint32_t tamanio, void* contenido){
 
 }
 
+/*Compactación
+*/
+
+t_list* ordenarTablaSegmentos(){
+
+	t_list* todos_los_segmentos = list_create();
+
+	for(int i=0; i< list_size(lista_procesos); i++){
+		t_proceso* proceso = list_get(lista_procesos,i);
+
+		t_list* tabla = proceso->contexto->tabla_segmentos;
+
+		for(int j =0; j< list_size(tabla); j++){
+			list_add(todos_los_segmentos,list_get(tabla,j));
+		}
+
+	}
+
+	bool comparar_por_base(void* segmento1, void segmento2){
+		return ((t_segmento*)segmento1)->base < ((t_segmento*)segmento2)->base;
+	}
+
+	
+
+}
+
+void compactar(){
+	
+
+
+}
 
 
 

@@ -19,6 +19,7 @@ sem_t sem_se_aniadio_memoria;
 sem_t sem_gate_planificador;
 
 char* algoritmo_actual;
+char* flag_desalojo;
 int quantum_ms; 
 int suspension_timeout;
 
@@ -90,12 +91,17 @@ void syscall_mutex_lock(t_pcb* proceso, char* nombre) {
 
     } else {
         // Mutex ocupado → el proceso se bloquea
-        log_info(scheduler_logger, "## (%d) Toma el Mutex %s", proceso->pid, nombre);
+        log_info(scheduler_logger, "## (%d) se bloquea %s", proceso->pid, nombre);
 
         queue_push(mutex->cola_espera, proceso);
 
-        if(proceso->prioridad < mutex->proceso_dueño->prioridad){
-            mutex->proceso_dueño->prioridad_actual = proceso->prioridad_actual;
+        if(proceso->prioridad < mutex->proceso_dueño->prioridad_actual){
+            t_pcb* dueño = mutex->proceso_dueño;
+            int prio_vieja = dueño->prioridad_actual;
+            dueño->prioridad_actual = proceso->prioridad_actual;
+            log_info(scheduler_logger, "## %d Cambio de prioridad: %d - %d",
+            dueño->pid, prio_vieja, dueño->prioridad_actual);
+            reubicar_en_cmn(dueño, prio_vieja, dueño->prioridad_actual);
         }
         
         cambiar_estado(proceso, BLOCKED);
@@ -104,7 +110,7 @@ void syscall_mutex_lock(t_pcb* proceso, char* nombre) {
 }
 
 void syscall_mutex_unlock(t_pcb* proceso, char* nombre) {
-    proceso->prioridad_actual=proceso->prioridad;
+
     pthread_mutex_lock(&mutex_lista_mutex);
         t_mutex_simulado* mutex = buscar_mutex(nombre);
     pthread_mutex_unlock(&mutex_lista_mutex);
@@ -117,6 +123,8 @@ void syscall_mutex_unlock(t_pcb* proceso, char* nombre) {
 
     log_info(scheduler_logger, "## (%d) Libera el Mutex %s", proceso->pid, nombre);
 
+
+    t_pcb* siguiente = NULL;
     if (queue_is_empty(mutex->cola_espera)) {
         // Nadie esperaba → mutex queda libre
         mutex->tomado        = 0;
@@ -124,7 +132,7 @@ void syscall_mutex_unlock(t_pcb* proceso, char* nombre) {
 
     } else {
         // Hay alguien esperando → se lo damos directamente
-        t_pcb* siguiente = queue_pop(mutex->cola_espera);
+        siguiente = queue_pop(mutex->cola_espera);
         mutex->proceso_dueño = siguiente;
         // mutex->tomado sigue en 1, solo cambia el dueño
 
@@ -140,8 +148,83 @@ void syscall_mutex_unlock(t_pcb* proceso, char* nombre) {
             sem_post(&sem_hay_proceso_en_ready);
         }
     }
+
+    int prio_vieja = proceso->prioridad_actual;
+    proceso->prioridad_actual = recalcular_prioridad(proceso);
+    if (prio_vieja != proceso->prioridad_actual) {
+        log_info(scheduler_logger, "## %d Cambio de prioridad: %d - %d",
+                proceso->pid, prio_vieja, proceso->prioridad_actual);
+        reubicar_en_cmn(proceso, prio_vieja, proceso->prioridad_actual);
+    }
+
+    if (siguiente != NULL) {
+        int prio_vieja_sig = siguiente->prioridad_actual;
+        siguiente->prioridad_actual = recalcular_prioridad(siguiente);
+        if (prio_vieja_sig != siguiente->prioridad_actual) {
+            log_info(scheduler_logger, "## %d Cambio de prioridad: %d - %d",
+                    siguiente->pid, prio_vieja_sig, siguiente->prioridad_actual);
+                    reubicar_en_cmn(proceso, prio_vieja, proceso->prioridad_actual);
+        }
+
+        if (siguiente->estado == SUSP_BLOCKED) {
+            pasar_a_ready_suspend(siguiente);
+            sem_post(&sem_se_aniadio_memoria);
+        } else {
+            cambiar_estado(siguiente, READY);
+            sem_post(&sem_hay_proceso_en_ready);
+        }
+    }
 }
 
+
+int recalcular_prioridad(t_pcb* proceso){
+    
+    int prioridad_minima = proceso -> prioridad;
+
+    pthread_mutex_lock(&mutex_lista_mutex);
+    for (int i = 0; i < list_size(lista_mutex); i++) {
+        t_mutex_simulado* mutex = list_get(mutex_tomados, i);
+        t_* pcb proceso = mutex->proceso_dueño;
+        if (mutex->proceso_dueño != proceso) continue;
+
+        int cant = queue_size(mutex->cola_espera);
+        for(int j = 0; j < cant; j++){
+            t_pcb* esperando = list_get(mutex->cola_espera->elements, j);
+            if(esperando->prioridad_actual < prioridad_minima){
+                prioridad_minima = esperando->prioridad_actual;
+            }
+        }
+        pthread_mutex_unlock(&mutex_lista_mutex);
+        return prioridad_minima;
+    }
+}
+
+void reubicar_en_cmn(t_pcb* proceso, int prio_vieja, int prio_nueva){
+    if(strcmp(algoritmo_actual, "CMN") != 0) return;  // FIFO/RR: nada que hacer
+    if(proceso->estado != READY)            return;  
+    if(prio_vieja == prio_nueva)            return;
+
+    int pid = proceso->pid;
+    bool es_el_proceso(void* elem){
+        return ((t_pcb*)elem)->pid == pid;
+    }
+
+    // Sacarlo de la cola vieja
+    pthread_mutex_lock(&array_mutex_cmn[prio_vieja]);
+        t_pcb* sacado = list_remove_by_condition(array_cmn[prio_vieja]->elements, es_el_proceso);
+    pthread_mutex_unlock(&array_mutex_cmn[prio_vieja]);
+
+    if(sacado == NULL){
+        // no estaba donde creíamos: quizá ya lo agarró el planificador y pasó a RUNNING.
+        // Mejor no forzar nada; el campo prioridad_actual ya quedó actualizado.
+        return;
+    }
+
+    // Meterlo en la cola nueva
+    pthread_mutex_lock(&array_mutex_cmn[prio_nueva]);
+        queue_push(array_cmn[prio_nueva], sacado);
+    pthread_mutex_unlock(&array_mutex_cmn[prio_nueva]);
+}
 
 int calcular_numero_colas(char** algoritmos_colas){
     
@@ -169,6 +252,7 @@ void inicializar_planificadores(void){
     }
 
     else if(strcmp(algoritmo_actual,"CMN")==0){
+        flag_desalojo=config_get_string_value(scheduler_config,"QUEUE_PREEMPTION");
         algoritmos_colas=config_get_array_value(scheduler_config,"QUEUES_ALGORITHMS");
         cantidad_colas = calcular_numero_colas(algoritmos_colas);
         array_cmn       = malloc(sizeof(t_queue*)        * cantidad_colas);
@@ -235,10 +319,6 @@ void* planificador_corto_plazo() {
     while (1) {
 
         sem_wait(&sem_hay_proceso_en_ready);
-        
-
-        //logica de desalojo antes de buscar una cpu libre
-
 
         sem_wait(&sem_cpu_libre);
 
@@ -271,7 +351,7 @@ void* planificador_corto_plazo() {
             char* algoritmo_cola_actual;
 
             if(strcmp(algoritmo_actual, "CMN") == 0){
-                algoritmo_cola_actual = algoritmos_colas[proceso->prioridad];
+                algoritmo_cola_actual = algoritmos_colas[proceso->prioridad_actual];
             } else {
                 algoritmo_cola_actual = algoritmo_actual;
             }
@@ -388,7 +468,7 @@ void recorrer_cola_por_prioridad(){
 
     t_pcb* proceso = queue_pop(cola_ready_susp);
     
-    if(proceso->prioridad == prioridad && entra_en_memoria(proceso)){
+    if(proceso->prioridad_actual == prioridad && entra_en_memoria(proceso)){
         cambiar_estado(proceso, READY);
     } else{
         queue_push(cola_ready_susp,proceso);
@@ -515,9 +595,9 @@ void cambiar_estado(t_pcb *proceso, t_estado nuevo_estado)
             }
             else{ //se va a ready
                 if(cola_destino == NULL){
-                    pthread_mutex_lock(&array_mutex_cmn[proceso->prioridad]);
-                        queue_push(array_cmn[proceso->prioridad],proceso);
-                    pthread_mutex_unlock(&array_mutex_cmn[proceso->prioridad]);
+                    pthread_mutex_lock(&array_mutex_cmn[proceso->prioridad_actual]);
+                        queue_push(array_cmn[proceso->prioridad_actual],proceso);
+                    pthread_mutex_unlock(&array_mutex_cmn[proceso->prioridad_actual]);
 
                     
                 }
@@ -540,9 +620,9 @@ void cambiar_estado(t_pcb *proceso, t_estado nuevo_estado)
             pthread_mutex_unlock(&mutex_block);
 
             if(cola_destino == NULL){ // blocked -> Ready CMN
-                pthread_mutex_lock(&array_mutex_cmn[proceso->prioridad]);
-                    queue_push(array_cmn[proceso->prioridad],proceso);
-                pthread_mutex_unlock(&array_mutex_cmn[proceso->prioridad]);
+                pthread_mutex_lock(&array_mutex_cmn[proceso->prioridad_actual]);
+                    queue_push(array_cmn[proceso->prioridad_actual],proceso);
+                pthread_mutex_unlock(&array_mutex_cmn[proceso->prioridad_actual]);
             }
             else{// blocked -> ready o suspblock
             pthread_mutex_t* mutex= obtener_mutex(nuevo_estado);
@@ -554,9 +634,9 @@ void cambiar_estado(t_pcb *proceso, t_estado nuevo_estado)
     else if(estado_anterior == NEW){
         t_queue *cola_destino = obtener_cola_destino(nuevo_estado);
         if(cola_destino == NULL){ // NEW -> Ready CMN
-            pthread_mutex_lock(&array_mutex_cmn[proceso->prioridad]);
-                queue_push(array_cmn[proceso->prioridad],proceso);
-            pthread_mutex_unlock(&array_mutex_cmn[proceso->prioridad]);
+            pthread_mutex_lock(&array_mutex_cmn[proceso->prioridad_actual]);
+                queue_push(array_cmn[proceso->prioridad_actual],proceso);
+            pthread_mutex_unlock(&array_mutex_cmn[proceso->prioridad_actual]);
             if(flag_desalojo){
                 intentar_desalojar_proceso(proceso);
             }
@@ -598,9 +678,9 @@ void intentar_desalojar_proceso(t_pcb* proceso_nuevo){
     }
     t_pcb* proceso_corriendo = buscar_proceso_por_pid(cpu_victima->pid_ejecutandose);
     if(proceso_nuevo->prioridad < proceso_corriendo->prioridad){
-        t_paquete* paquete = crear_paquete(DESALOJO_PRIORIDAD);
-        enviar_paquete(paquete, DESALOJO_PRIORIDAD);
-        cambiar_estado(proceso_nuevo,RUNNING);
+        op_code interrupcion = DESALOJO_PRIORIDAD;
+        send(cpu->socket_cpu, &interrupcion, sizeof(int), 0);
+        
 
     }
 
@@ -729,7 +809,7 @@ t_cpu* obtener_cpu_libre(){
 	return list_find(lista_cpus, encontrar_cpu_libre);
 }
 
-void manejar_io(t_pcb* proceso, char* tipo_io, int param) {
+void manejar_io(t_pcb* proceso, char* tipo_io, uint32_t arg1, uint32_t arg2) {
     cambiar_estado(proceso, BLOCKED);
     log_info(scheduler_logger, "## (%d) - Solicitó syscall: %s", proceso->pid, tipo_io);
 
@@ -756,7 +836,8 @@ void manejar_io(t_pcb* proceso, char* tipo_io, int param) {
 
     t_args_io* peticion = malloc(sizeof(t_args_io));
     peticion->proceso = proceso;
-    peticion->param   = param;
+    peticion->arg1    = arg1;
+    peticion->arg2    = arg2;
 
     
     pthread_mutex_lock(&manager->mutex_cola);

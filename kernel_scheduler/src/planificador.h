@@ -42,7 +42,8 @@ extern t_list* lista_cpus;
 
 
 extern sem_t sem_hay_proceso_en_ready;
-extern char* algoritmo_actual;        
+extern char* algoritmo_actual;      
+extern char* flag_desalojo;  
 extern int quantum_ms;     
 extern int suspension_timeout;
 
@@ -82,7 +83,8 @@ void iniciar_planificador_CP();
 
 typedef struct {
     t_pcb* proceso;
-    int    param;   
+    uint32_t arg1; 
+    uint32_t arg2;
 } t_args_io;
 
 typedef struct {

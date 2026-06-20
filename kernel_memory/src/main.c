@@ -130,6 +130,7 @@ void *atender_cliente(void* socket){
 			t_paquete* notificar_scheduler = crear_paquete(AGREGO_MEMORIA);
 			enviar_paquete(notificar_scheduler,socket_scheduler_global);
 			eliminar_paquete(notificar_scheduler);
+			
 			break;
 		}
 		case SWAP:
