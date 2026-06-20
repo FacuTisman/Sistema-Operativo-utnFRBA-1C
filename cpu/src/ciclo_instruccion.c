@@ -6,11 +6,16 @@ t_log* logger_cpu = NULL;
 bool seguir_ejecutando = true;
 bool fue_exit = false;
 bool interrupcion_pendiente = false;
-extern uint32_t tamanio_segmento_max; 
+uint32_t tamanio_segmento_max = 0; 
 
 int esperar_procesos_del_scheduler(int socket_scheduler){
     int op_code = recibir_operacion(socket_scheduler);
-    
+
+    while (op_code == FIN_QUANTUM || op_code == 29) {
+        log_warning(logger_cpu, "Interrupción fantasma purgada.");
+        op_code = recibir_operacion(socket_scheduler);
+    }
+
     t_list* datos = recibir_paquete(socket_scheduler);
     int* pid_ptr = list_get(datos, 0);
     int pid = *pid_ptr;
@@ -227,7 +232,6 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             break;
     }
         case MOV_IN:{
-            op_code cod_op = CPU_LEER_MEMORIA; // O ESCRIBIR_MEMORIA, depende de la lógica que quieran implementar para el MOV_IN/MOV_OUT
             char* reg_datos = partes[1];
 
             uint32_t dir_logica = contexto->registros.SI; // Tomamos la dirección lógica que está en SI

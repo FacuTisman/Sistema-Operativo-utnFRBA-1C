@@ -36,7 +36,13 @@ int crear_conexion(char *ip, char* puerto, int handshake)
 
 	// Ahora que tenemos el socket, vamos a conectarlo
 
-	connect(socket_cliente, server_info->ai_addr, server_info->ai_addrlen);
+	int err = connect(socket_cliente, server_info->ai_addr, server_info->ai_addrlen);
+    if(err == -1) {
+        freeaddrinfo(server_info);
+        close(socket_cliente);
+        printf("❌ ERROR: No se pudo conectar al servidor en el puerto %s. ¿Está prendido?\n", puerto);
+        return -1; 
+    }
 
 	freeaddrinfo(server_info);
 

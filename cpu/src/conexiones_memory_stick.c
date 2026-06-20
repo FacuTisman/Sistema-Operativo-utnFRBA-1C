@@ -1,5 +1,8 @@
 #include "conexiones_memory_stick.h"
 
+
+t_list* lista_memory_sticks = NULL;
+
 void conectar_con_memory_sticks_existentes(int socket_memory){
     t_paquete* solicitud_conexion= crear_paquete(CONEXION_MS);
     enviar_paquete(solicitud_conexion,socket_memory);

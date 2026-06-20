@@ -44,6 +44,7 @@ void *atender_cliente(void* socket){
 
 	int socket_cliente = *(int*) socket;
 	free(socket);
+	
 	int cod_op_handshake = recibir_operacion(socket_cliente);
 
 	switch (cod_op_handshake) {

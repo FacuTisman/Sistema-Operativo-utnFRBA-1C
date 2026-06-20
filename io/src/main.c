@@ -32,8 +32,14 @@ int main(int argc, char* argv[]) {
 
     ip_scheduler = config_get_string_value(config,"IP_SCHEDULER");
     puerto_scheduler= config_get_string_value(config,"PUERTO_SCHEDULER");
+    
     conexion_scheduler = crear_conexion(ip_scheduler,puerto_scheduler,IO);
     
+    if(conexion_scheduler == -1) {
+        log_error(logger, "Abortando: El Scheduler no está disponible.");
+        return EXIT_FAILURE; // Cortamos el programa acá
+    }
+
     int tam_tipo = strlen(tipo)+1;
     send(conexion_scheduler, &tam_tipo, sizeof(int), 0);
     send(conexion_scheduler, tipo,tam_tipo,0);
