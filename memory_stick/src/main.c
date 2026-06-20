@@ -45,12 +45,26 @@ int main(int argc, char* argv[]) {
 	pthread_t hilo_km;
     pthread_create(&hilo_km, NULL, atender_pedidos_km, &conexion);
     pthread_detach(hilo_km);
+	
+	char* puerto_escucha= config_get_string_value(config,"PUERTO_ESCUCHA");
+	
+	
 
+	// Enviar puerto (primero largo, luego string)
+	int puerto_len = strlen(puerto_escucha) + 1;
+	send(conexion, &puerto_len, sizeof(uint32_t), 0);
+	send(conexion, puerto_escucha,sizeof(puerto_len), 0);
+	//enviar ip
+	int ip_len = strlen(ip_memory) + 1;
+	send(conexion, &ip_len, sizeof(int), 0);
+	send(conexion, ip_memory, sizeof(ip_len), 0);
+
+	//enviar tamanio
 	send(conexion, &tamanio_enviar, sizeof(uint32_t), 0);
 
 	sem_wait(&sem_offset);
     //Servidor
-    char* puerto_escucha= config_get_string_value(config,"PUERTO_ESCUCHA");
+    
     int server_memory_stick = iniciar_servidor(logger_stick,puerto_escucha,"Memory stick conectado");
 	log_info(logger_stick, "Servidor listo para recibir al socket_cliente (Cpu)");
 

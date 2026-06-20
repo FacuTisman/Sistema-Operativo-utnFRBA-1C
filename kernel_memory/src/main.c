@@ -44,7 +44,7 @@ void *atender_cliente(void* socket){
 
 	int socket_cliente = *(int*) socket;
 	free(socket);
-	
+
 	int cod_op_handshake = recibir_operacion(socket_cliente);
 
 	switch (cod_op_handshake) {
@@ -65,10 +65,26 @@ void *atender_cliente(void* socket){
 
 		break;
 	case MEMORY_STICK:{
-
-		uint32_t tamanio;
+		t_memory_stick* stick = malloc(sizeof(t_memory_stick));
 		
+		uint32_t tamanio;	
+			
+		// Recibir puerto
+		int puerto_len;
+		recv(socket_cliente, &puerto_len, sizeof(int), MSG_WAITALL);
+		stick->puerto = malloc(puerto_len);
+		recv(socket_cliente, stick->puerto, puerto_len, MSG_WAITALL);
+
+		// Recibir IP
+		int ip_len;
+		recv(socket_cliente, &ip_len, sizeof(int), MSG_WAITALL);
+		stick->ip = malloc(ip_len);
+
+		recv(socket_cliente, stick->ip, ip_len, MSG_WAITALL);
+
+		//recibe tamanio
 		recv(socket_cliente, &tamanio, sizeof(uint32_t), MSG_WAITALL);
+	
 		//tamanioMax +=tamanio;
 		
 		uint32_t offset =0;
@@ -78,12 +94,14 @@ void *atender_cliente(void* socket){
 			offset= ultimo->offset_base+ultimo->tamanio;
 		}
 
-		t_memory_stick* stick = malloc(sizeof(t_memory_stick));
+		
 		stick->id = list_size(lista_memory_stick);
 		stick->socket = socket_cliente;
 		stick->offset_base = offset;
 		stick->tamanio = tamanio; 
-		
+	
+
+
 		pthread_mutex_lock(&mutex_lista_ms);
 			list_add(lista_memory_stick,stick);
 		pthread_mutex_unlock(&mutex_lista_ms);
