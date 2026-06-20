@@ -661,16 +661,16 @@ void* leer_de_sticks_responsables(uint32_t dir_fisica, uint32_t tam_registro) {
     uint32_t dir_actual = dir_fisica;
 
     while (bytes_obtenidos < tam_registro) {
-        t_memory_stick* stick = buscar_stick_por_dir(dir_actual); // lock corto, solo acá
+        t_memory_stick* stick = buscar_stick_por_dir(dir_fisica); // lock corto, solo acá
 
         if (stick == NULL) {
-            log_error(logger_cpu, "Dirección %u fuera de rango", dir_actual);
+            log_error(logger_cpu, "Dirección %u fuera de rango", dir_fisica);
             free(buffer_final);
             return NULL;
         }
 
         uint32_t bytes_restantes = tam_registro - bytes_obtenidos;
-        uint32_t bytes_disponibles = (stick->offset_base + stick->tamanio) - dir_actual;
+        uint32_t bytes_disponibles = (stick->offset_base + stick->tamanio) - dir_fisica;
         uint32_t bytes_a_pedir = bytes_restantes < bytes_disponibles ? bytes_restantes : bytes_disponibles;
 
         // send/recv sin el mutex tomado
@@ -701,15 +701,15 @@ bool escribir_en_sticks_responsables(uint32_t dir_fisica, uint32_t tam_registro,
     uint32_t dir_actual = dir_fisica;
 
     while (bytes_escritos < tam_registro) {
-        t_memory_stick* stick = buscar_stick_por_dir(dir_actual); // lock corto, solo acá
+        t_memory_stick* stick = buscar_stick_por_dir(dir_fisica); // lock corto, solo acá
 
         if (stick == NULL) {
-            log_error(logger_cpu, "Dirección %u fuera de rango al escribir", dir_actual);
+            log_error(logger_cpu, "Dirección %u fuera de rango al escribir", dir_fisica);
             return false;
         }
 
         uint32_t bytes_restantes = tam_registro - bytes_escritos;
-        uint32_t bytes_disponibles = (stick->offset_base + stick->tamanio) - dir_actual;
+        uint32_t bytes_disponibles = (stick->offset_base + stick->tamanio) - dir_fisica;
 
         uint32_t bytes_a_escribir;
         if (bytes_restantes < bytes_disponibles) {

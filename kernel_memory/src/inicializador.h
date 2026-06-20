@@ -30,11 +30,13 @@ typedef struct {
 
 extern t_list* lista_memory_stick;
 extern t_list* lista_huecos_libres; 
+extern t_list* lista_cpus;
 extern int SEGMENT_MAX_SIZE;
 extern char* ALLOCATION_STRATEGY;
 
 //socket
 extern int server_kernel_memory;
+extern int socket_scheduler_global;
 
 
 void incializar_logs();

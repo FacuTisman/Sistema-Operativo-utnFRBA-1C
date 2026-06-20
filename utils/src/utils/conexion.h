@@ -14,6 +14,7 @@
 #include <semaphore.h>
 typedef enum
 {
+	CONECTADO,
 	MENSAJE,
 	PAQUETE,
 	CONTEXTO,
@@ -83,6 +84,14 @@ typedef enum
 	FIN_IO,
 	//SCHEDULER A IO
 	IO_REQUEST,
+	
+	//KERNEL MEMORY A SWAP
+	ESCRIBIR_BLOQUE,
+	LEER_BLOQUE,
+
+	//SWAP A KERNEL MEMORY
+	SWAP_ESCRITA, //respuesta a ESCRIBIR_BLOQUE
+	SWAP_LEIDA,  //respuesta a LEER_BLOQUE
 	
 	//INTERRUPCIONES
 	FIN_QUANTUM,

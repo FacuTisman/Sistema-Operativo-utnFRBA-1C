@@ -1,4 +1,6 @@
 #include "inicializador.h"
+#include "atender_cpu.h"
+#include "atender_scheduler.h"
 
 
 int main(int argc, char* argv[]) {
@@ -13,6 +15,7 @@ int main(int argc, char* argv[]) {
 	incializar_logs();
 	incializar_config();
     lista_procesos=list_create();
+	lista_cpus= list_create();
 	lista_memory_stick=list_create(); 
 	lista_huecos_libres = list_create();
 
@@ -49,6 +52,9 @@ void *atender_cliente(void* socket){
 			int id_cpu = recibir_id(socket_cliente);
 			log_info(memory_logger,"## CPU %d Conectada", id_cpu);
 		
+			t_cpu_km* cpu = malloc(sizeof(t_cpu_km));
+			cpu->socket_cpu= socket_cliente;
+
 			int* socket_para_cpu = malloc(sizeof(int));
             *socket_para_cpu = socket_cliente;
 
@@ -57,7 +63,7 @@ void *atender_cliente(void* socket){
 			pthread_detach(hilo_cpu);
 
 			break;
-		case MEMORY_STICK:
+		case MEMORY_STICK:{
 
 			uint32_t tamanio;
 
@@ -76,7 +82,10 @@ void *atender_cliente(void* socket){
 			stick->socket = socket_cliente;
 			stick->offset_base = offset;
 			stick->tamanio = tamanio; 
-			list_add(lista_memory_stick,stick);
+			
+			pthread_mutex_lock(&mutex_lista_ms);
+				list_add(lista_memory_stick,stick);
+			pthread_mutex_unlock(&mutex_lista_ms);
 
 			t_hueco_libre* huecolibre = malloc(sizeof(t_hueco_libre));
 			huecolibre->id_stick = list_size(lista_huecos_libres);
@@ -84,7 +93,7 @@ void *atender_cliente(void* socket){
 			huecolibre->tamanio = tamanio;
 
 			if(list_is_empty(lista_huecos_libres)){
-
+				
 				list_add(lista_huecos_libres,huecolibre);
 
 			}else {
@@ -103,18 +112,34 @@ void *atender_cliente(void* socket){
 			//creo que deberia ver algo con los espacios libres
 			//capaz falten mutex, si otros trabajan con la lista
 
-			log_info(memory_logger,"## Memory Stick de <TAMANIO> bytes Conectada");
+			log_info(memory_logger,"## Memory Stick de %d bytes Conectada",tamanio);
 						
 			//me falta notificar al scheduler, lo hago mas tarde
 
+			//notifico a los cpus			
+			pthread_mutex_lock(&mutex_lista_cpus);
+			
+				for(int i = 0; i < list_size(lista_cpus); i++) {
+					
+					t_cpu_km* cpu_conectada = list_get(lista_cpus, i); 
+					enviar_info_memory_stick(stick, cpu_conectada->socket_cpu);
+				}
+
+			pthread_mutex_unlock(&mutex_lista_cpus);
+			
+			t_paquete* notificar_scheduler = crear_paquete(AGREGO_MEMORIA);
+			enviar_paquete(notificar_scheduler,socket_scheduler_global);
+			eliminar_paquete(notificar_scheduler);
 			break;
+		}
 		case SWAP:
 			log_info(memory_logger,"Se conecto una SWAP");
 			break;
 		case KERNEL_SCHEDULER:
 
 			log_info(memory_logger,"## Se conecto Kernel Scheduler - FD del socket:%d", socket_cliente );
-			
+			socket_scheduler_global = socket_cliente;
+
 			int* socket_para_scheduler = malloc(sizeof(int));
             *socket_para_scheduler = socket_cliente;
 			
@@ -170,4 +195,3 @@ void *atender_cliente(void* socket){
 	debera crear el contexto de ejecución del proceso, inicializando los registro en 0
 
 */
-

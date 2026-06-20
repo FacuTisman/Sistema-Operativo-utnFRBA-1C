@@ -120,4 +120,6 @@ void remover_proceso(t_pcb*,t_list*);
 void finalizar_proceso(t_pcb* proceso);
 bool comparar_nombre_mutex();
 bool mayor_prioridad(void* elemento1, void* elemento2);
+void intentar_desalojar_proceso(t_pcb* proceso_corriendo);
+bool* cpu_ocupada(t_cpu* cpu);
 #endif

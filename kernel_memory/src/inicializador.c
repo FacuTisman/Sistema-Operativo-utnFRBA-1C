@@ -7,13 +7,15 @@ char* archivo_config;
 char* PUERTO_ESCUCHA;
 char* LOG_LEVEL;
 int server_kernel_memory;
+int socket_scheduler_global = -1;
 char* SCRIPTS_BASEPATH;
 
 pthread_mutex_t  mutex_procesos= PTHREAD_MUTEX_INITIALIZER;
 
-t_list* lista_memory_stick;
-t_list* lista_huecos_libres;
-t_list* lista_procesos;
+t_list* lista_memory_stick=NULL;
+t_list* lista_huecos_libres=NULL;
+t_list* lista_cpus=NULL;
+t_list* lista_procesos=NULL;
 pthread_mutex_t mutex_memoria;
 int SEGMENT_MAX_SIZE;
 char* ALLOCATION_STRATEGY;

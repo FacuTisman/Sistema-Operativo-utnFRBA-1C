@@ -21,7 +21,6 @@ void* atender_pedidos_km(void* arg){
                 pthread_mutex_lock(&mutex_lista_ms);
                     list_add(lista_memory_sticks, stick);
                 pthread_mutex_unlock(&mutex_lista_ms);
-                
                 break;
 			}
             case -1:

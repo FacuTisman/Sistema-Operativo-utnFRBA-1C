@@ -231,6 +231,11 @@ void* planificador_corto_plazo() {
     while (1) {
 
         sem_wait(&sem_hay_proceso_en_ready);
+        
+
+        //logica de desalojo antes de buscar una cpu libre
+
+
         sem_wait(&sem_cpu_libre);
 
         sem_wait(&sem_gate_planificador); // si hay compactacion, se bloquea aca
@@ -283,6 +288,7 @@ void* planificador_corto_plazo() {
 
         }
     }
+
 
 void iniciar_planificador_MP(){
     pthread_t hilo_medio_plazo;
@@ -508,6 +514,8 @@ void cambiar_estado(t_pcb *proceso, t_estado nuevo_estado)
                     pthread_mutex_lock(&array_mutex_cmn[proceso->prioridad]);
                         queue_push(array_cmn[proceso->prioridad],proceso);
                     pthread_mutex_unlock(&array_mutex_cmn[proceso->prioridad]);
+
+                    
                 }
                 else{
                     pthread_mutex_lock(&mutex_ready);
@@ -545,11 +553,16 @@ void cambiar_estado(t_pcb *proceso, t_estado nuevo_estado)
             pthread_mutex_lock(&array_mutex_cmn[proceso->prioridad]);
                 queue_push(array_cmn[proceso->prioridad],proceso);
             pthread_mutex_unlock(&array_mutex_cmn[proceso->prioridad]);
+            if(flag_desalojo){
+                intentar_desalojar_proceso(proceso);
+            }
             }
         else{ // NEW -> READY
             pthread_mutex_lock(&mutex_ready);
                 queue_push(cola_ready, proceso);
             pthread_mutex_unlock(&mutex_ready);
+
+
         }
     }
     
@@ -568,6 +581,68 @@ void cambiar_estado(t_pcb *proceso, t_estado nuevo_estado)
 
     log_info(scheduler_logger, " (%d) pasa de estado %s a estado %s", proceso->pid, nombre_estado(estado_anterior), nombre_estado(nuevo_estado)); // pasar el enum a string
 }
+
+
+
+
+void intentar_desalojar_proceso(t_pcb* proceso_nuevo){
+    pthread_mutex_lock(&mutex_cpus);
+        t_list* cpus_ocupadas = list_filter(lista_cpus, cpu_ocupada);
+        t_cpu* cpu_victima = buscar_cpu_menos_prioritaria(cpus_ocupadas);
+    pthread_mutex_unlock(&mutex_cpus);
+    if(cpu_victima == NULL){
+        list_destroy(cpus_ocupadas);
+        return;
+    }
+    t_pcb* proceso_corriendo = buscar_proceso_por_pid(cpu_victima->pid_ejecutandose);
+    if(proceso_nuevo->prioridad < proceso_corriendo->prioridad){
+        t_paquete* paquete = crear_paquete(DESALOJO_PRIORIDAD);
+        enviar_paquete(paquete, DESALOJO_PRIORIDAD);
+        cambiar_estado(proceso_nuevo,RUNNING);
+
+    }
+
+    list_destroy(cpus_ocupadas);
+    
+}
+
+t_cpu* buscar_cpu_menos_prioritaria(t_list* cpus_ocupadas) {
+    t_cpu* cpu_victima = NULL;
+    int    min_prio    = -1; // arranca en -1 para que la primera sea la minima y de ahi va comparando
+
+    for (int i = 0; i < list_size(cpus_ocupadas); i++) {
+        t_cpu* cpu = list_get(cpus_ocupadas, i);
+        t_pcb* proc = buscar_proceso_por_pid(cpu->pid_ejecutandose);
+        if (proc == NULL) continue;
+
+        if (proc->prioridad > min_prio) { // número mayor = menos prioritario
+            min_prio   = proc->prioridad;
+            cpu_victima = cpu;
+        }
+    }
+    return cpu_victima;
+}
+
+bool* cpu_ocupada(t_cpu* cpu){
+    if(cpu->estado_ocupacion = 1){
+        return true;
+    }else{
+        return false;
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 void intentar_desalojo_cmn(t_pcb* recien_llegado){
     if(!desalojo_entre_colas()){

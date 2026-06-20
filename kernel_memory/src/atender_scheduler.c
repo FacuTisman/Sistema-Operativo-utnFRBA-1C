@@ -478,6 +478,8 @@ void escribir_dato(uint32_t dir_fisica, uint32_t tamanio, void* contenido){
 		recibir_paquete(stick->socket);
 		//luego agrego lo que faltaría
 
+		escrito+=escribir;
+
 	}
 
 

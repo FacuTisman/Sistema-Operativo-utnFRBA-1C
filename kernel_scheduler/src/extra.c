@@ -227,6 +227,28 @@ void* atender_cpu(void* cpu_a_atender) {
                 break;
             }
 
+            case DESALOJO_PRIORIDAD: {
+                t_list* datos = recibir_paquete(cpu->socket_cpu);
+                int* pid = list_get(datos, 0);
+                int pid_que_llega = *pid;
+                list_destroy_and_destroy_elements(datos, free);
+
+                if (proceso == NULL || proceso->pid != pid_que_llega || proceso->estado != RUNNING) {
+                    log_warning(scheduler_logger, "DESALOJO_PRIORIDAD ignorada. El proceso ya no está en RUNNING.");
+                    break;
+                    }
+
+                log_info(scheduler_logger,
+                "## (%d) Prioridad: %d - Desalojado por cola más prioritaria",
+                proceso->pid, proceso->prioridad);
+
+                desalojar_cpu(cpu);
+                cambiar_estado(proceso, READY);
+
+                sem_post(&sem_hay_proceso_en_ready);
+                break;
+            }
+
             default:
                 log_warning(scheduler_logger, "Operación desconocida recibida de CPU: %d", cod_op);
                 break;

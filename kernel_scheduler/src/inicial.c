@@ -122,10 +122,12 @@ void* atender_memory(void* socket){
                 break;
             }
             case AGREGO_MEMORIA:{
+                t_list* paquete = recibir_paquete(conexion_memory);
+                list_destroy_and_destroy_elements(paquete, free);
                 sem_post(&sem_se_aniadio_memoria); // despierta al PMP
                 break;
             }
-            case MEMORIA_DISPONIBLE:{
+            case MEMORIA_DISPONIBLE:{             
                 t_list* paquete = recibir_paquete(conexion_memory);
                 int* valor = list_get(paquete,0);
                 int resultado = *valor;

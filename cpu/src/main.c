@@ -38,12 +38,12 @@ int main(int argc, char* argv[]) {
     //con este hilo recibe los sticks que debe conectarse
     int* socket_memory = malloc(sizeof(int));
     *socket_memory=conexion_memory;
-
+    
     pthread_t hilo_atender_km;
     pthread_create(&hilo_atender_km, NULL, atender_pedidos_km, socket_memory);
     pthread_detach(hilo_atender_km);
 
-    conectar_con_memory_sticks_existentes();
+    conectar_con_memory_sticks_existentes(conexion_memory);
 
     //Cliente
     

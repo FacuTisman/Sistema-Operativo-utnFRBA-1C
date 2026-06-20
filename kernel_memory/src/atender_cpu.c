@@ -1,6 +1,8 @@
 
 #include "atender_cpu.h"
 
+pthread_mutex_t mutex_lista_ms= PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_lista_cpus=PTHREAD_MUTEX_INITIALIZER;
 void* atender_cpu(void* socket){
 	int socket_cliente = *(int *)socket;
 	
@@ -20,6 +22,12 @@ void* atender_cpu(void* socket){
 
 		case ACTUALIZAR_CONTEXTO:
 			actualizar_contexto(socket_cliente);
+			break;
+		
+		case CONEXION_MS:
+			t_list* paquete=recibir_paquete(socket_cliente);
+			list_destroy_and_destroy_elements(paquete, free);
+			conectar_cpu_con_memory_sticks(socket_cliente);
 			break;
 		
 		case -1:
@@ -154,3 +162,14 @@ t_proceso* buscar_proceso(int pid_buscado){
 	return resultado;
 }
 
+void conectar_cpu_con_memory_sticks(int socket_cpu){
+	pthread_mutex_lock(&mutex_lista_ms);
+		int cantidad_ms = list_size(lista_memory_stick);
+
+		for(int i=0; i < cantidad_ms; i++){
+			t_memory_stick* ms;
+			ms = list_get(lista_memory_stick,i);
+			enviar_info_memory_stick(ms,socket_cpu);
+		}
+	pthread_mutex_unlock(&mutex_lista_ms);
+}
