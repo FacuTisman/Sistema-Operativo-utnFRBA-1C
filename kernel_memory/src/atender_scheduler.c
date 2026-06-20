@@ -28,12 +28,14 @@ void* atender_scheduler(void* socket){
 			    	list_add(lista_procesos,nuevo_proceso);
 			    pthread_mutex_unlock(&mutex_procesos);
 
-			    log_info(memory_logger,"## PID: %d - Proceso creado", *pid);
-
+			    log_info(memory_logger,"## PID: %d - Proceso creado", *pid);	
+				
 				int ok = 1;
-    			send(socket_scheduler, &ok, sizeof(int), 0);	
 
-			    list_destroy_and_destroy_elements(datos,free);
+				t_paquete* respuesta = crear_paquete(CREAR_PROCESO);
+                agregar_a_paquete(respuesta, &ok, sizeof(int));
+                enviar_paquete(respuesta, socket_scheduler);
+                eliminar_paquete(respuesta);
 
 				break;
 			}
