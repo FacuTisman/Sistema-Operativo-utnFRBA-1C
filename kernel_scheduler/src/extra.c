@@ -1,5 +1,4 @@
 #include "extra.h"
-sem_t sem_STD;
 
 void* atender_cpu(void* cpu_a_atender) {
     t_cpu* cpu = (t_cpu*) cpu_a_atender;
@@ -60,18 +59,18 @@ void* atender_cpu(void* cpu_a_atender) {
 
             case SYSCALL_IO_STDOUT: {
                 t_list* datos = recibir_paquete(cpu->socket_cpu);
-                //uint32_t* dir_logica = list_get(datos, 0); despues se lo envia al kernel_memory
+                uint32_t* dir_fis = list_get(datos, 0); 
                 uint32_t* tamanio    = list_get(datos, 1);
 
+                uint32_t dir_fisica = *dir_fis;
                 int tam = *tamanio;
                 list_destroy_and_destroy_elements(datos,free); 
 
                 log_info(scheduler_logger, "## (%d) - Solicitó syscall: STDOUT", proceso->pid);
                 desalojar_cpu(cpu);
 
-                manejar_io(proceso, "STDOUT", tam);
+                manejar_io(proceso, "STDOUT",dir_fisica, tam);
                 
-                sem_wait(sem_STD);
                 break;
             }
 
@@ -301,7 +300,7 @@ void manejar_compactacion(){
     t_paquete* solicitud_compactacion =crear_paquete(SOLICITAR_COMPACTACION);
     pthread_mutex_lock(&mutex_conexion_memory);
         enviar_paquete(solicitud_compactacion,conexion_memory);
-    pthread_mutex_lock(&mutex_conexion_memory);
+    pthread_mutex_unlock(&mutex_conexion_memory);
     sem_wait(&sem_compactacion);
     sem_post(&sem_gate_planificador);
 }

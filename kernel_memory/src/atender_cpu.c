@@ -9,13 +9,15 @@ void* atender_cpu(void* socket){
 	free(socket);
 	//int* socket_cliente = socket;
 
+	send(socket_cliente, &SEGMENT_MAX_SIZE, sizeof(int), 0);
+	
 	while(1){
 		int cod_op = recibir_operacion(socket_cliente);
 		switch (cod_op) {
 		case OBTENER_INSTRUCCION:
+			usleep(INSTRUCTION_DELAY);
 			buscar_instruccion(socket_cliente);
 			break;
-			
 		case OBTENER_CONTEXTO:
 			obtener_contexto(socket_cliente);
 			break;
@@ -64,8 +66,6 @@ void buscar_instruccion(int socket_cliente) {
         log_error(memory_logger, "Proceso NULL para PID %d", valor_pid);
         return;
     }
-
-    
 
     if (proceso->path_instrucciones == NULL) {
         log_error(memory_logger, "path_instrucciones es NULL para PID %d", valor_pid);

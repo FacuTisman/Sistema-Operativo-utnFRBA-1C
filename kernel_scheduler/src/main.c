@@ -1,7 +1,7 @@
 #include "inicial.h"
 #include "planificador.h"
 #include "extra.h"
- 
+
 int main(int argc, char* argv[]) {
 
 	if(argc < 2){
@@ -128,4 +128,3 @@ void *atender_cliente(void* socket){
 	return EXIT_SUCCESS;
 
 }
-

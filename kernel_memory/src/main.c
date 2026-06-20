@@ -1,7 +1,7 @@
 #include "inicializador.h"
 #include "atender_cpu.h"
 #include "atender_scheduler.h"
-
+#include "atender_memory_stick.h"
 
 int main(int argc, char* argv[]) {
 	
@@ -42,121 +42,124 @@ int main(int argc, char* argv[]) {
 
 void *atender_cliente(void* socket){
 
-		int socket_cliente = *(int*) socket;
-		free(socket);
-		int cod_op_handshake = recibir_operacion(socket_cliente);
+	int socket_cliente = *(int*) socket;
+	free(socket);
+	int cod_op_handshake = recibir_operacion(socket_cliente);
 
-		switch (cod_op_handshake) {
+	switch (cod_op_handshake) {
 
-		case CPU:
-			int id_cpu = recibir_id(socket_cliente);
-			log_info(memory_logger,"## CPU %d Conectada", id_cpu);
+	case CPU:
+		int id_cpu = recibir_id(socket_cliente);
+		log_info(memory_logger,"## CPU %d Conectada", id_cpu);
+	
+		t_cpu_km* cpu = malloc(sizeof(t_cpu_km));
+		cpu->socket_cpu= socket_cliente;
+
+		int* socket_para_cpu = malloc(sizeof(int));
+		*socket_para_cpu = socket_cliente;
+
+		pthread_t hilo_cpu;
+		pthread_create(&hilo_cpu,NULL,atender_cpu,socket_para_cpu);
+		pthread_detach(hilo_cpu);
+
+		break;
+	case MEMORY_STICK:{
+
+		uint32_t tamanio;
 		
-			t_cpu_km* cpu = malloc(sizeof(t_cpu_km));
-			cpu->socket_cpu= socket_cliente;
+		recv(socket_cliente, &tamanio, sizeof(uint32_t), MSG_WAITALL);
+		//tamanioMax +=tamanio;
+		
+		uint32_t offset =0;
+		if(list_size(lista_memory_stick) >0){
+			t_memory_stick* ultimo = list_get(lista_memory_stick,list_size(lista_memory_stick)-1);
 
-			int* socket_para_cpu = malloc(sizeof(int));
-            *socket_para_cpu = socket_cliente;
+			offset= ultimo->offset_base+ultimo->tamanio;
+		}
 
-			pthread_t hilo_cpu;
-			pthread_create(&hilo_cpu,NULL,atender_cpu,socket_para_cpu);
-			pthread_detach(hilo_cpu);
+		t_memory_stick* stick = malloc(sizeof(t_memory_stick));
+		stick->id = list_size(lista_memory_stick);
+		stick->socket = socket_cliente;
+		stick->offset_base = offset;
+		stick->tamanio = tamanio; 
+		
+		pthread_mutex_lock(&mutex_lista_ms);
+			list_add(lista_memory_stick,stick);
+		pthread_mutex_unlock(&mutex_lista_ms);
 
-			break;
-		case MEMORY_STICK:{
+		t_hueco_libre* huecolibre = malloc(sizeof(t_hueco_libre));
+		huecolibre->id_stick = list_size(lista_huecos_libres);
+		huecolibre->base = offset;
+		huecolibre->tamanio = tamanio;
 
-			uint32_t tamanio;
-
-            recv(socket_cliente, &tamanio, sizeof(uint32_t), MSG_WAITALL);
-			//tamanioMax +=tamanio;
+		if(list_is_empty(lista_huecos_libres)){
 			
-			uint32_t offset =0;
-			if(list_size(lista_memory_stick) >0){
-				t_memory_stick* ultimo = list_get(lista_memory_stick,list_size(lista_memory_stick)-1);
+			list_add(lista_huecos_libres,huecolibre);
 
-				offset= ultimo->offset_base+ultimo->tamanio;
-			}
+		}else {
+			t_hueco_libre* ultimo = list_get(lista_huecos_libres,list_size(lista_huecos_libres)-1);
 
-			t_memory_stick* stick = malloc(sizeof(t_memory_stick));
-			stick->id = list_size(lista_memory_stick);
-			stick->socket = socket_cliente;
-			stick->offset_base = offset;
-			stick->tamanio = tamanio; 
-			
-			pthread_mutex_lock(&mutex_lista_ms);
-				list_add(lista_memory_stick,stick);
-			pthread_mutex_unlock(&mutex_lista_ms);
-
-			t_hueco_libre* huecolibre = malloc(sizeof(t_hueco_libre));
-			huecolibre->id_stick = list_size(lista_huecos_libres);
-			huecolibre->base = offset;
-			huecolibre->tamanio = tamanio;
-
-			if(list_is_empty(lista_huecos_libres)){
-				
-				list_add(lista_huecos_libres,huecolibre);
-
+			if(ultimo->base + ultimo->tamanio == offset){
+				ultimo->tamanio += huecolibre->tamanio;
+				//se podría liberar antes el malloc y poner que sume el "tamanio"
+				free(huecolibre);
 			}else {
-				t_hueco_libre* ultimo = list_get(lista_huecos_libres,list_size(lista_huecos_libres)-1);
 
-				if(ultimo->base + ultimo->tamanio == offset){
-					ultimo->tamanio += huecolibre->tamanio;
-					//se podría liberar antes el malloc y poner que sume el "tamanio"
-					free(huecolibre);
-				}else {
+				list_add(lista_huecos_libres,huecolibre);
+			}
+		}
 
-					list_add(lista_huecos_libres,huecolibre);
-				}
+		//creo que deberia ver algo con los espacios libres
+		//capaz falten mutex, si otros trabajan con la lista
+
+		log_info(memory_logger,"## Memory Stick de %d bytes Conectada",tamanio);
+					
+		//me falta notificar al scheduler, lo hago mas tarde
+
+		//notifico a los cpus			
+		pthread_mutex_lock(&mutex_lista_cpus);
+		
+			for(int i = 0; i < list_size(lista_cpus); i++) {
+				
+				t_cpu_km* cpu_conectada = list_get(lista_cpus, i); 
+				enviar_info_memory_stick(stick, cpu_conectada->socket_cpu);
 			}
 
-			//creo que deberia ver algo con los espacios libres
-			//capaz falten mutex, si otros trabajan con la lista
+		pthread_mutex_unlock(&mutex_lista_cpus);
+		
+		t_paquete* notificar_scheduler = crear_paquete(AGREGO_MEMORIA);
+		enviar_paquete(notificar_scheduler,socket_scheduler_global);
+		eliminar_paquete(notificar_scheduler);
 
-			log_info(memory_logger,"## Memory Stick de %d bytes Conectada",tamanio);
-						
-			//me falta notificar al scheduler, lo hago mas tarde
+		pthread_t hilo_ms;
+		pthread_create(&hilo_ms, NULL, atender_memory_stick, stick);
+		pthread_detach(hilo_ms);
+		break;
+	}
+	case SWAP:
+		log_info(memory_logger,"Se conecto una SWAP");
+		break;
+	case KERNEL_SCHEDULER:
 
-			//notifico a los cpus			
-			pthread_mutex_lock(&mutex_lista_cpus);
-			
-				for(int i = 0; i < list_size(lista_cpus); i++) {
-					
-					t_cpu_km* cpu_conectada = list_get(lista_cpus, i); 
-					enviar_info_memory_stick(stick, cpu_conectada->socket_cpu);
-				}
+		log_info(memory_logger,"## Se conecto Kernel Scheduler - FD del socket:%d", socket_cliente );
+		socket_scheduler_global = socket_cliente;
 
-			pthread_mutex_unlock(&mutex_lista_cpus);
-			
-			t_paquete* notificar_scheduler = crear_paquete(AGREGO_MEMORIA);
-			enviar_paquete(notificar_scheduler,socket_scheduler_global);
-			eliminar_paquete(notificar_scheduler);
-			
-			break;
-		}
-		case SWAP:
-			log_info(memory_logger,"Se conecto una SWAP");
-			break;
-		case KERNEL_SCHEDULER:
+		int* socket_para_scheduler = malloc(sizeof(int));
+		*socket_para_scheduler = socket_cliente;
+		
+		pthread_t hilo_scheduler;
+		pthread_create(&hilo_scheduler,NULL,atender_scheduler,socket_para_scheduler);
+		pthread_detach(hilo_scheduler);
 
-			log_info(memory_logger,"## Se conecto Kernel Scheduler - FD del socket:%d", socket_cliente );
-			socket_scheduler_global = socket_cliente;
-
-			int* socket_para_scheduler = malloc(sizeof(int));
-            *socket_para_scheduler = socket_cliente;
-			
-			pthread_t hilo_scheduler;
-			pthread_create(&hilo_scheduler,NULL,atender_scheduler,socket_para_scheduler);
-			pthread_detach(hilo_scheduler);
-
-			break;
-		case -1:
-			log_error(memory_logger, "No existe Handshake");
-			return NULL;
-		default:
-			log_warning(memory_logger,"Handshake Desconocido");
-			liberar_conexion(socket_cliente);
-			break;
-		}
+		break;
+	case -1:
+		log_error(memory_logger, "No existe Handshake");
+		return NULL;
+	default:
+		log_warning(memory_logger,"Handshake Desconocido");
+		liberar_conexion(socket_cliente);
+		break;
+	}
 	
 	return EXIT_SUCCESS;
 }

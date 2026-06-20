@@ -1,11 +1,12 @@
 #include "ciclo_instruccion.h"
+#include "conexiones_memory_stick.h"
 
 
 t_log* logger_cpu = NULL;
 bool seguir_ejecutando = true;
 bool fue_exit = false;
 bool interrupcion_pendiente = false;
-uint32_t tamanio_segmento_max = 4096; // 
+uint32_t tamanio_segmento_max; 
 
 int esperar_procesos_del_scheduler(int socket_scheduler){
     int op_code = recibir_operacion(socket_scheduler);
@@ -101,7 +102,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
     char* operacion = partes[0];
 
     bool pc_modificado = false;
-    seguir_ejecutando = true;
+    //seguir_ejecutando = true;
 
     t_instruccion_cpu tipo = obtener_tipo_instruccion(operacion);
 
@@ -266,12 +267,12 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             char* reg_datos = partes[1];
             
             uint32_t dir_logica = contexto->registros.DI; // Tomamos la dirección lógica que está en DI
-            uint32_t tam_regisro = obtener_tamanio_registro(reg_datos);
+            uint32_t tam_registro = obtener_tamanio_registro(reg_datos);
             uint32_t valor_a_escribir = obtener_registro(contexto, reg_datos);
 
             uint32_t dir_fisica;
 
-            bool dir_valida = traducir_direccion_mmu(contexto, dir_logica, tam_regisro, &dir_fisica);
+            bool dir_valida = traducir_direccion_mmu(contexto, dir_logica, tam_registro, &dir_fisica);
             if (!dir_valida) {
                 enviar_a_scheduler(contexto->pid, SEG_FAULT, socket_scheduler);
                 seguir_ejecutando = false;
@@ -346,7 +347,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             break;
         }
 
-        case MEM_ALLOC:
+        case MEM_ALLOC:{
             op_code cod_op = SYSCALL_MEM_ALLOC;
             
             int id_segmento = atoi(partes[1]);
@@ -358,10 +359,23 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             agregar_a_paquete(paquete, &contexto->pid, sizeof(int));
 
             mandar_syscall(socket_scheduler, paquete);
-
-            finalizar_syscall_bloqueante(contexto, &pc_modificado, &seguir_ejecutando);
             
             break;
+        }
+        
+        case MEM_FREE: {
+            op_code cod_op = SYSCALL_MEM_FREE;
+            
+            int id_segmento = atoi(partes[1]);
+
+            t_paquete* paquete = crear_paquete(cod_op);
+            agregar_a_paquete(paquete, &id_segmento, sizeof(int));
+            agregar_a_paquete(paquete, &contexto->pid, sizeof(int));
+
+            mandar_syscall(socket_scheduler, paquete);
+            
+            break;
+        }
 
         case SLEEP: {
             op_code cod_op = SYSCALL_IO_SLEEP;
@@ -380,8 +394,12 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             char* reg_dir = partes[1]; 
             char* reg_tam = partes[2];  
 
+            uint32_t dir_logica = obtener_registro(contexto, reg_dir);
+            uint32_t tam_registro = obtener_registro(contexto, reg_tam);
+
             uint32_t dir_fisica;
-            bool dir_valida = traducir_direccion_mmu(contexto, reg_dir, reg_tam, &dir_fisica);
+
+            bool dir_valida = traducir_direccion_mmu(contexto, dir_logica, tam_registro, &dir_fisica);
 
             if (!dir_valida) {
                 enviar_a_scheduler(contexto->pid, SEG_FAULT, socket_scheduler);
@@ -389,11 +407,9 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
                 break;
             }
 
-            uint32_t tamanio    = obtener_registro(contexto, reg_tam);
-
             t_paquete* paquete = crear_paquete(cod_op); 
             agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
-            agregar_a_paquete(paquete, &tamanio,    sizeof(uint32_t));
+            agregar_a_paquete(paquete, &tam_registro, sizeof(uint32_t));
             
             mandar_syscall(socket_scheduler, paquete);
             finalizar_syscall_bloqueante(contexto, &pc_modificado, &seguir_ejecutando);
@@ -405,8 +421,11 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             char* reg_dir = partes[1]; 
             char* reg_tam = partes[2];  
 
+            uint32_t dir_logica = obtener_registro(contexto, reg_dir);
+            uint32_t tam_registro = obtener_registro(contexto, reg_tam);
+
             uint32_t dir_fisica;
-            bool dir_valida = traducir_direccion_mmu(contexto, reg_dir, reg_tam, &dir_fisica);
+            bool dir_valida = traducir_direccion_mmu(contexto, dir_logica, tam_registro, &dir_fisica);
 
             if (!dir_valida) {
                 enviar_a_scheduler(contexto->pid, SEG_FAULT, socket_scheduler);
@@ -414,11 +433,9 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
                 break;
             }
 
-            uint32_t tamanio    = obtener_registro(contexto, reg_tam);
-
             t_paquete* paquete = crear_paquete(cod_op); 
             agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
-            agregar_a_paquete(paquete, &tamanio,    sizeof(uint32_t));
+            agregar_a_paquete(paquete, &tam_registro, sizeof(uint32_t));
             
             mandar_syscall(socket_scheduler, paquete);
             finalizar_syscall_bloqueante(contexto, &pc_modificado, &seguir_ejecutando);
@@ -441,7 +458,11 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
 
         case EXIT: {
             op_code cod_op = SYSCALL_EXIT;           
-            send(socket_scheduler,&cod_op,sizeof(int),0);           
+            t_paquete* paquete = crear_paquete(cod_op);
+            agregar_a_paquete(paquete, &contexto->pid, sizeof(int));
+
+            mandar_syscall(socket_scheduler, paquete);
+            
             finalizar_syscall_bloqueante(contexto, &pc_modificado, &seguir_ejecutando);
             fue_exit=true;
             break;
@@ -674,16 +695,16 @@ void* leer_de_sticks_responsables(uint32_t dir_fisica, uint32_t tam_registro) {
     uint32_t dir_actual = dir_fisica;
 
     while (bytes_obtenidos < tam_registro) {
-        t_memory_stick* stick = buscar_stick_por_dir(dir_fisica); // lock corto, solo acá
+        t_memory_stick* stick = buscar_stick_por_dir(dir_actual); // lock corto, solo acá
 
         if (stick == NULL) {
-            log_error(logger_cpu, "Dirección %u fuera de rango", dir_fisica);
+            log_error(logger_cpu, "Dirección %u fuera de rango", dir_actual);
             free(buffer_final);
             return NULL;
         }
 
         uint32_t bytes_restantes = tam_registro - bytes_obtenidos;
-        uint32_t bytes_disponibles = (stick->offset_base + stick->tamanio) - dir_fisica;
+        uint32_t bytes_disponibles = (stick->offset_base + stick->tamanio) - dir_actual;
         uint32_t bytes_a_pedir = bytes_restantes < bytes_disponibles ? bytes_restantes : bytes_disponibles;
 
         // send/recv sin el mutex tomado
@@ -714,15 +735,15 @@ bool escribir_en_sticks_responsables(uint32_t dir_fisica, uint32_t tam_registro,
     uint32_t dir_actual = dir_fisica;
 
     while (bytes_escritos < tam_registro) {
-        t_memory_stick* stick = buscar_stick_por_dir(dir_fisica); // lock corto, solo acá
+        t_memory_stick* stick = buscar_stick_por_dir(dir_actual); // lock corto, solo acá
 
         if (stick == NULL) {
-            log_error(logger_cpu, "Dirección %u fuera de rango al escribir", dir_fisica);
+            log_error(logger_cpu, "Dirección %u fuera de rango al escribir", dir_actual);
             return false;
         }
 
         uint32_t bytes_restantes = tam_registro - bytes_escritos;
-        uint32_t bytes_disponibles = (stick->offset_base + stick->tamanio) - dir_fisica;
+        uint32_t bytes_disponibles = (stick->offset_base + stick->tamanio) - dir_actual;
 
         uint32_t bytes_a_escribir;
         if (bytes_restantes < bytes_disponibles) {
@@ -749,7 +770,7 @@ bool escribir_en_sticks_responsables(uint32_t dir_fisica, uint32_t tam_registro,
         list_destroy_and_destroy_elements(ok, free);
 
         bytes_escritos += bytes_a_escribir;
-        dir_actual     += bytes_a_escribir;
+        dir_actual += bytes_a_escribir;
     }
 
     return true;

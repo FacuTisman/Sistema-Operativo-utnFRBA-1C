@@ -33,6 +33,9 @@ int main(int argc, char* argv[]) {
     char* puerto_kernel_memory = config_get_string_value(config,"PUERTO_MEMORY");   
     int conexion_memory=crear_conexion(ip_kernel_memory,puerto_kernel_memory, CPU);
     enviar_id(conexion_memory,id_cpu);
+
+    tamanio_segmento_max= recv(conexion_memory, &tamanio_segmento_max, sizeof(uint32_t), MSG_WAITALL);
+
     log_info(logger_cpu,"Conectado al kernel memory");
 
     conectar_con_memory_sticks_existentes(conexion_memory);

@@ -95,7 +95,7 @@ void syscall_mutex_lock(t_pcb* proceso, char* nombre) {
 
         queue_push(mutex->cola_espera, proceso);
 
-        if(proceso->prioridad < mutex->proceso_dueño->prioridad_actual){
+        if(proceso->prioridad_actual < mutex->proceso_dueño->prioridad_actual){
             t_pcb* dueño = mutex->proceso_dueño;
             int prio_vieja = dueño->prioridad_actual;
             dueño->prioridad_actual = proceso->prioridad_actual;
@@ -163,17 +163,9 @@ void syscall_mutex_unlock(t_pcb* proceso, char* nombre) {
         if (prio_vieja_sig != siguiente->prioridad_actual) {
             log_info(scheduler_logger, "## %d Cambio de prioridad: %d - %d",
                     siguiente->pid, prio_vieja_sig, siguiente->prioridad_actual);
-                    reubicar_en_cmn(proceso, prio_vieja, proceso->prioridad_actual);
+                    reubicar_en_cmn(siguiente, prio_vieja_sig, siguiente->prioridad_actual);
         }
-
-        if (siguiente->estado == SUSP_BLOCKED) {
-            pasar_a_ready_suspend(siguiente);
-            sem_post(&sem_se_aniadio_memoria);
-        } else {
-            cambiar_estado(siguiente, READY);
-            sem_post(&sem_hay_proceso_en_ready);
-        }
-    }
+}
 }
 
 
@@ -183,8 +175,8 @@ int recalcular_prioridad(t_pcb* proceso){
 
     pthread_mutex_lock(&mutex_lista_mutex);
     for (int i = 0; i < list_size(lista_mutex); i++) {
-        t_mutex_simulado* mutex = list_get(mutex_tomados, i);
-        t_* pcb proceso = mutex->proceso_dueño;
+        t_mutex_simulado* mutex = list_get(lista_mutex, i);
+        t_pcb*  proceso = mutex->proceso_dueño;
         if (mutex->proceso_dueño != proceso) continue;
 
         int cant = queue_size(mutex->cola_espera);
@@ -194,9 +186,9 @@ int recalcular_prioridad(t_pcb* proceso){
                 prioridad_minima = esperando->prioridad_actual;
             }
         }
-        pthread_mutex_unlock(&mutex_lista_mutex);
-        return prioridad_minima;
     }
+    pthread_mutex_unlock(&mutex_lista_mutex);
+    return prioridad_minima;
 }
 
 void reubicar_en_cmn(t_pcb* proceso, int prio_vieja, int prio_nueva){
@@ -462,7 +454,9 @@ void* manejar_susp_ready(void* arg){
 
 void recorrer_cola_por_prioridad(){
 
-    for(int prioridad = 0; prioridad <= cantidad_prioridades(cola_ready_susp); prioridad++){
+    int cant = cantidad_prioridades(cola_ready_susp);
+
+    for(int prioridad = 0; cant; prioridad++){
     int cantidad = queue_size(cola_ready_susp); //va cambiando porque en cada for voy sacando procesos de susp_ready 
     for(int i = 0; i < cantidad; i++){     
 
@@ -474,8 +468,7 @@ void recorrer_cola_por_prioridad(){
         queue_push(cola_ready_susp,proceso);
     }
     }
-}
-                    
+    }
 }
 
 int cantidad_prioridades(t_queue* cola){
@@ -679,7 +672,7 @@ void intentar_desalojar_proceso(t_pcb* proceso_nuevo){
     t_pcb* proceso_corriendo = buscar_proceso_por_pid(cpu_victima->pid_ejecutandose);
     if(proceso_nuevo->prioridad < proceso_corriendo->prioridad){
         op_code interrupcion = DESALOJO_PRIORIDAD;
-        send(cpu->socket_cpu, &interrupcion, sizeof(int), 0);
+        send(cpu_victima->socket_cpu, &interrupcion, sizeof(int), 0);
         
 
     }
@@ -689,7 +682,7 @@ void intentar_desalojar_proceso(t_pcb* proceso_nuevo){
 }
 
 t_cpu* buscar_cpu_menos_prioritaria(t_list* cpus_ocupadas) {
-    t_cpu* cpu_victima = NULL;
+    t_cpu* cpu_victima = malloc(sizeof(t_cpu));
     int    min_prio    = -1; // arranca en -1 para que la primera sea la minima y de ahi va comparando
 
     for (int i = 0; i < list_size(cpus_ocupadas); i++) {
@@ -705,38 +698,12 @@ t_cpu* buscar_cpu_menos_prioritaria(t_list* cpus_ocupadas) {
     return cpu_victima;
 }
 
-bool* cpu_ocupada(t_cpu* cpu){
-    if(cpu->estado_ocupacion = 1){
+bool cpu_ocupada(t_cpu* cpu){
+    if(cpu->estado_ocupacion == 1){
         return true;
     }else{
         return false;
     }
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-void intentar_desalojo_cmn(t_pcb* recien_llegado){
-    if(!desalojo_entre_colas()){
-        return;
-    }
-
-    // pthread_mutex_lock(&mutex_cpus);
-    // t_cpu* cpu_corrriendo_menor_prio = buscar_cpu_menos_prioritaria();
-
-    // if(cpu_corriendo_proc_menor_prio != NULL){
-
-    // }
 }
 
 

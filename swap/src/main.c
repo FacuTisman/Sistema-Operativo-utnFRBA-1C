@@ -1,12 +1,7 @@
 #include <utils/hello.h>
 #include <utils/conexion.h>
 
-void enviar_confirmacion(int conexion,op_code codigo )
-{
-    t_paquete* paquete=crear_paquete(codigo);
-    enviar_paquete(paquete,conexion);
-    eliminar_paquete(paquete);
-}
+void enviar_confirmacion(int conexion, op_code codigo);
 
 int main(int argc, char* argv[]) {
 
@@ -51,46 +46,47 @@ int main(int argc, char* argv[]) {
 
     while(1){
         int op_code=recibir_operacion(conexion_km);
-
+        t_list* datos = recibir_paquete(conexion_km);
+        int* p_bloque = list_get(datos,0);//ambos datos los tengo que verificar cuando enviemos desde el KM
+        int numero_bloque = *p_bloque;
+        
         switch (op_code)
         {
         case ESCRIBIR_BLOQUE:
-            t_list* datos = recibir_paquete(conexion_km);
-            int* p_bloque = list_get(datos,0);
-            int numero_bloque = *p_bloque; //ambos datos los tengo que verificar cuando enviemos desde el KM
             void* contenido= list_get(datos,1);  
-
             fseek(archivo_swap, numero_bloque*tamanio_bloque,SEEK_SET);
             fwrite(list_get(datos,1), 1, tamanio_bloque, archivo_swap);
-
             enviar_confirmacion(conexion_km, SWAP_ESCRITA);
             list_destroy_and_destroy_elements(datos, free);
             break;
 
         case LEER_BLOQUE:
-            t_list* datos = recibir_paquete(conexion_km);
-            int* p_bloque = list_get(datos,0);
-            int numero_bloque= *p_bloque;
             list_destroy_and_destroy_elements(datos,free);
             
             void* buffer = malloc(tamanio_bloque);
             fseek(archivo_swap, numero_bloque*tamanio_bloque,SEEK_SET);
             fread(buffer,1,tamanio_bloque,archivo_swap);
-
             t_paquete* respuesta = crear_paquete(SWAP_LEIDA);
             agregar_a_paquete(respuesta, buffer,tamanio_bloque);
             enviar_paquete(respuesta,conexion_km);
             eliminar_paquete(respuesta);
             free(buffer);
-            
             break;
         
         default:
             log_warning(logger_swap,"Operacion desconocida");
+            list_destroy_and_destroy_elements(datos, free);
 			liberar_conexion(conexion_km);
+            free()
             break;
         }
     }
     return 0;
 }
 
+void enviar_confirmacion(int conexion, op_code codigo)
+{
+    t_paquete* paquete=crear_paquete(codigo);
+    enviar_paquete(paquete,conexion);
+    eliminar_paquete(paquete);
+}

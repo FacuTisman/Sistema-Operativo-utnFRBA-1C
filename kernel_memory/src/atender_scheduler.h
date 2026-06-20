@@ -11,9 +11,11 @@ bool mismo_seg(void* elemento);
 t_memory_stick* buscar_stick(uint32_t dir_fisica);
 uint32_t tamanioMemoriaLibre();
 t_hueco_libre* seleccionar_hueco(uint32_t tamanio);
-void leer_dato(uint32_t dir_fisica, uint32_t tamanio, void* contenido);
-void escribir_dato(uint32_t dir_fisica, uint32_t tamanio, void* contenido);
-
+bool leer_dato(uint32_t dir_fisica, uint32_t tamanio, void* contenido);
+bool escribir_dato(uint32_t dir_fisica, uint32_t tamanio, void* contenido);
+bool comparar_por_base(void* segmento1, void* segmento2);
+void compactar();
+void mover_segmento(t_segmento* segmento, uint32_t nueva_base, uint32_t tamanioMemoriaLibre);
 
 #endif
 

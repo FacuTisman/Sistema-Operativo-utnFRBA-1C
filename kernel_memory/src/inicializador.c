@@ -19,6 +19,8 @@ t_list* lista_procesos=NULL;
 pthread_mutex_t mutex_memoria;
 int SEGMENT_MAX_SIZE;
 char* ALLOCATION_STRATEGY;
+int COMPACTION_DELAY;
+int INSTRUCTION_DELAY;
 
 
 void incializar_logs(){
@@ -35,5 +37,7 @@ void incializar_config(){
     SCRIPTS_BASEPATH = config_get_string_value(memory_config,"SCRIPTS_BASEPATH");
     SEGMENT_MAX_SIZE = config_get_int_value(memory_config, "SEGMENT_MAX_SIZE");
     ALLOCATION_STRATEGY = config_get_string_value(memory_config,"ALLOCATION_STRATEGY");
+    INSTRUCTION_DELAY = config_get_int_value(memory_config,"INSTRUCTION_DELAY");
+    COMPACTION_DELAY = config_get_int_value(memory_config,"COMPACTION_DELAY");
     
 }

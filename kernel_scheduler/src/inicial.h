@@ -20,6 +20,7 @@ extern char* puerto_kernel_memory;
 //atendedor de km
 extern sem_t sem_respuesta_km;
 extern int respuesta_km;
+extern void* dato_leido_km;
 extern sem_t sem_compactacion;
 extern sem_t respuesta_compactacion_cpu;
 

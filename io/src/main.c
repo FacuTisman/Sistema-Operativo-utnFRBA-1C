@@ -6,9 +6,9 @@
     int conexion_scheduler;
     char* ip_scheduler;
     char *puerto_scheduler;
-    void ejecutar_sleep(int pid, int);
-    void ejecutar_stdin(int pid, int);
-    void ejecutar_stdout(int pid, int);  
+    void ejecutar_sleep(int pid, uint32_t);
+    void ejecutar_stdin(int pid, uint32_t);
+    void ejecutar_stdout(int pid, void);  
 
 int main(int argc, char* argv[]) {
 
@@ -42,14 +42,7 @@ int main(int argc, char* argv[]) {
 
     while(1) {
         int bytes= recibir_operacion(conexion_scheduler);
-        t_list* paquete_io = recibir_paquete(conexion_scheduler);
-        int* p_pid= list_get(paquete_io,0);
-        int* param= list_get (paquete_io,1);
-
-        int pid = *p_pid;
-        int parametro= *param;
-
-        list_destroy_and_destroy_elements(paquete_io,free);
+        
 
         if(bytes !=IO_REQUEST){
             log_error(logger,"## Scheduler desconectado");
@@ -57,24 +50,48 @@ int main(int argc, char* argv[]) {
         }
 
         if(strcmp(tipo, "SLEEP") == 0){
-        
+            t_list* paquete_io = recibir_paquete(conexion_scheduler);
+            int* p_pid= list_get(paquete_io,0);
+            uint32_t* param = list_get(paquete_io,1);
+
+            
+
+            int pid = *p_pid;
+            uint32_t parametro= *param;
+
+            list_destroy_and_destroy_elements(paquete_io,free);
             ejecutar_sleep(pid, parametro);
         }
 
         else if(strcmp(tipo, "STDIN") == 0){
+            t_list* paquete_io = recibir_paquete(conexion_scheduler);
+            int* p_pid= list_get(paquete_io,0);
+            uint32_t* param = list_get(paquete_io,1);
+
+        
+
+            int pid = *p_pid;
+            uint32_t parametro= *param;
+
+            list_destroy_and_destroy_elements(paquete_io,free);
             ejecutar_stdin(pid, parametro);
         }
         
         else if(strcmp(tipo, "STDOUT") == 0){
-            ejecutar_stdout(pid, parametro);
+            t_list* paquete_io = recibir_paquete(conexion_scheduler);
+            int* p_pid= list_get(paquete_io,0);
+            void* param = list_get(paquete_io,1);
+            uint32_t* p_tam = list_get(paquete_io, 2);
+
+            int pid = *p_pid;
+            uint32_t tamanio = *p_tam;
+
+            ejecutar_stdout(pid, param, tamanio);
+
+            list_destroy_and_destroy_elements(paquete_io,free);
         }
 
-        log_info(logger, "## PID: %d - FIN de IO", pid);
-
-        op_code confirmacion = FIN_IO;
-
-        send(conexion_scheduler,&confirmacion, sizeof(int),0);
-        
+        log_info(logger, "## PID: %d - FIN de IO", pid);       
     }
 
     //log_destroy(logger);
@@ -84,48 +101,38 @@ int main(int argc, char* argv[]) {
     return 0;
 }
 
-void ejecutar_sleep(int pid, int parametro){
-    
-    //recibe el tiempo de la socket
-    int tiempo_ms = 1000* parametro;
-
-    log_info(logger,"## PID: %d - Haciendo sleep por %d milisegúndos",pid,parametro);
-
+void ejecutar_sleep(int pid, uint32_t parametro){
+    int tiempo_ms = 1000 * parametro;
+    log_info(logger,"## PID: %d - Haciendo sleep por %d milisegundos", pid, parametro);
     usleep(tiempo_ms);
-}
-
-void ejecutar_stdin(int pid, int cantidad){
-
-    //recibe la cantidad de de caracteres que tiene que leer
     
-
-    log_info(logger, "## PID: %d - Ingrese %d caracteres:", pid, cantidad);
-
-    char* leido;
-    leido= readline("> ");
-
-    char[cantidad]=leido;
-
-    t_paquete* paquete =crear_paquete(SYSCALL_IO_STDIN);
-    agregar_a_paquete(paquete,leido,sizeof(strlen(cantidad)));
+    t_paquete* paquete = crear_paquete(FIN_IO);
     enviar_paquete(paquete, conexion_scheduler);
+    eliminar_paquete(paquete);
 }
 
-void ejecutar_stdout(int pid, int tamanio){
-    //Recibir el contenido a imprimir
-    //Deberia mandar el tamaño y luego el contenido 
+void ejecutar_stdin(int pid, uint32_t cantidad){
+    log_info(logger, "## PID: %d - Ingrese %d caracteres:", pid, cantidad);
+    char* leido = readline("> ");
 
-    char* contenido = calloc(tamanio+1, 1);
+    char* buffer_seguro = calloc(1, cantidad);
+    strncpy(buffer_seguro, leido, cantidad);
 
-    if(contenido == NULL){
-        printf("a");
-        return;
-    }
-
-    recv(conexion_scheduler,contenido,tamanio,MSG_WAITALL);
-
-    log_info(logger, "## PID: %d - %s", pid, contenido);
-
-    free(contenido);
+    t_paquete* paquete = crear_paquete(FIN_IO);
+    agregar_a_paquete(paquete, buffer_seguro, cantidad); 
+    enviar_paquete(paquete, conexion_scheduler);
+    eliminar_paquete(paquete);
     
+    free(buffer_seguro); 
+    free(leido); 
+}
+
+void ejecutar_stdout(int pid, void* a_imprimir, uint32_t cantidad){
+    char* contenido = (char*) a_imprimir;
+
+    log_info(logger, "## PID: %d - %.*s", pid, cantidad, contenido);
+    
+    t_paquete* paquete = crear_paquete(FIN_IO);
+    enviar_paquete(paquete, conexion_scheduler);
+    eliminar_paquete(paquete);
 }

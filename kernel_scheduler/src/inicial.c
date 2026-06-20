@@ -12,6 +12,7 @@ char* ip_memory;
 char* puerto_escucha;
 char* archivo_config;
 char* puerto_kernel_memory;
+void* dato_leido_km = NULL;
 
 sem_t sem_respuesta_km;
 int respuesta_km;
@@ -26,7 +27,7 @@ void crear_proceso(char* path, int prioridad){
     proceso->socket_cpu= -1; //todavia no esta conectado
     proceso->estado=NEW;
     proceso->cantidad_bloqueos=0;
-    proceso -> prioridad_actual = pr
+    proceso -> prioridad_actual = prioridad;
 
     log_info(scheduler_logger,
             "## (%d) Se crea el proceso - Estado: NEW", proceso->pid);
@@ -143,6 +144,21 @@ void* atender_memory(void* socket){
                 exit(EXIT_FAILURE);
                 break;
             }
+
+            case MEMORIA_ESCRITA: {
+                t_list* paquete = recibir_paquete(conexion_memory); 
+                list_destroy_and_destroy_elements(paquete, free);
+                sem_post(&sem_respuesta_km); 
+                break;
+            }
+            case MEMORIA_LEIDA: {
+                t_list* paquete = recibir_paquete(conexion_memory);
+                dato_leido_km = list_get(paquete, 0); 
+                list_destroy(paquete); 
+                sem_post(&sem_respuesta_km); 
+                break;
+            }
+
             case -1:
                 log_error(scheduler_logger, "KM desconectado");
                 return NULL;

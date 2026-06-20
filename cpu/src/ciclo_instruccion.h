@@ -36,7 +36,7 @@ typedef enum {
 extern t_log* logger_cpu;
 extern t_list* lista_memory_sticks;
 extern pthread_mutex_t mutex_lista_ms;
-
+extern uint32_t tamanio_segmento_max;
 extern bool seguir_ejecutando;
 extern bool fue_exit;
 extern bool interrupcion_pendiente;

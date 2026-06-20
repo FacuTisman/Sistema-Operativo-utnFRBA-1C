@@ -50,10 +50,9 @@ extern int suspension_timeout;
 extern t_list* lista_tipos_io;
 extern pthread_mutex_t mutex_lista_tipos;
 
-void manejar_io(t_pcb* proceso, char* tipo_io, int param);
+void manejar_io(t_pcb* proceso, char* tipo_io, uint32_t arg1, uint32_t arg2);
 void* hilo_atender_io(void* arg);
 int calcular_numero_colas(char**);
-void iniciar_planificador_CP(void);
 void* planificador_corto_plazo();
 t_pcb* seleccionar_proceso(char* algoritmo);
 t_cpu* obtener_cpu_libre(void);
@@ -72,7 +71,8 @@ void pasar_a_ready_suspend(t_pcb*);
 void* manejar_quantum(void* socket);
 void intentar_desalojo_cmn(t_pcb* recien_llegado);
 t_pcb* seleccionar_proceso_cmn(); //falta uno que eliga la cola
-
+int recalcular_prioridad(t_pcb* proceso);
+void reubicar_en_cmn(t_pcb* proceso, int prio_vieja, int prio_nueva);
 
 void iniciar_planificador_LP();
 void iniciar_planificador_MP();
@@ -123,5 +123,5 @@ void finalizar_proceso(t_pcb* proceso);
 bool comparar_nombre_mutex();
 bool mayor_prioridad(void* elemento1, void* elemento2);
 void intentar_desalojar_proceso(t_pcb* proceso_corriendo);
-bool* cpu_ocupada(t_cpu* cpu);
+bool cpu_ocupada(t_cpu* cpu);
 #endif

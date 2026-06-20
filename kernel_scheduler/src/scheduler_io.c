@@ -69,7 +69,7 @@ void procesar_stdin(t_args_io* peticion, int socket_io) {
     enviar_paquete(req_io, socket_io);
     eliminar_paquete(req_io);
 
-    int cod_op recibir_operacion(socket_io); 
+    int cod_op = recibir_operacion(socket_io); 
     if(cod_op != FIN_IO) {
         log_error(logger_cpu, "Esperaba FIN_IO, llegó: %d", cod_op);
     }
@@ -82,13 +82,13 @@ void procesar_stdin(t_args_io* peticion, int socket_io) {
     agregar_a_paquete(req_mem, texto_ingresado, tamanio);         
     agregar_a_paquete(req_mem, &tamanio, sizeof(uint32_t));       
     
-    
     pthread_mutex_lock(&mutex_conexion_memory);
-        enviar_paquete(req_mem, conexion_memory);
-        recibir_operacion(conexion_memory); // MEMORIA_ESCRITA
-        t_list* resp_mem = recibir_paquete(conexion_memory); // vaciamos buffer
-        list_destroy_and_destroy_elements(resp_mem, free);
+    enviar_paquete(req_mem, conexion_memory);
+    
+    sem_wait(&sem_respuesta_km);
+    
     pthread_mutex_unlock(&mutex_conexion_memory);
+    
 
     
     list_destroy_and_destroy_elements(resp_io, free);
@@ -107,27 +107,25 @@ void procesar_stdout(t_args_io* peticion, int socket_io) {
     agregar_a_paquete(req_mem, &tamanio, sizeof(uint32_t));    // index 1
     
     pthread_mutex_lock(&mutex_conexion_memory);
-    enviar_paquete(req_mem, conexion_memory);
-    
 
-    int cod_op = recibir_operacion(conexion_memory); 
-    if(cod_op != MEMORIA_LEIDA){
-        log_error(logger_cpu, "Esperaba MEMORIA_LEIDA, llegó: %d", cod_op);
-    }
-    t_list* resp_mem = recibir_paquete(conexion_memory);
-    void* texto_leido = list_get(resp_mem, 0);
+        enviar_paquete(req_mem, conexion_memory);    
+        sem_wait(&sem_respuesta_km); 
+        void* texto_leido = dato_leido_km;
+        dato_leido_km = NULL; 
+    
     pthread_mutex_unlock(&mutex_conexion_memory);
 
 
     t_paquete* req_io = crear_paquete(IO_REQUEST);
     agregar_a_paquete(req_io, &pid, sizeof(int));
     agregar_a_paquete(req_io, texto_leido, tamanio); 
+    agregar_a_paquete(req_io, &tamanio, sizeof(uint32_t));
     enviar_paquete(req_io, socket_io);
     
 
     int codigo_io=recibir_operacion(socket_io); 
     if(codigo_io != FIN_IO) {
-        log_error(logger_cpu, "Esperaba FIN_IO, llegó: %d", cod_op);
+        log_error(scheduler_logger, "Esperaba FIN_IO, llegó: %d", codigo_io);
     }
     t_list* resp_io = recibir_paquete(socket_io); 
     list_destroy_and_destroy_elements(resp_io, free);
