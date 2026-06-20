@@ -73,6 +73,7 @@ void intentar_desalojo_cmn(t_pcb* recien_llegado);
 t_pcb* seleccionar_proceso_cmn(); //falta uno que eliga la cola
 int recalcular_prioridad(t_pcb* proceso);
 void reubicar_en_cmn(t_pcb* proceso, int prio_vieja, int prio_nueva);
+t_cpu* buscar_cpu_menos_prioritaria(t_list* cpus_ocupadas);
 
 void iniciar_planificador_LP();
 void iniciar_planificador_MP();
@@ -123,5 +124,5 @@ void finalizar_proceso(t_pcb* proceso);
 bool comparar_nombre_mutex();
 bool mayor_prioridad(void* elemento1, void* elemento2);
 void intentar_desalojar_proceso(t_pcb* proceso_corriendo);
-bool cpu_ocupada(t_cpu* cpu);
+bool cpu_ocupada(void* cpu);
 #endif

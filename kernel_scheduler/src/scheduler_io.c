@@ -71,7 +71,7 @@ void procesar_stdin(t_args_io* peticion, int socket_io) {
 
     int cod_op = recibir_operacion(socket_io); 
     if(cod_op != FIN_IO) {
-        log_error(logger_cpu, "Esperaba FIN_IO, llegó: %d", cod_op);
+        log_error(scheduler_logger, "Esperaba FIN_IO, llegó: %d", cod_op);
     }
     t_list* resp_io = recibir_paquete(socket_io);
     void* texto_ingresado = list_get(resp_io, 0); 
@@ -130,7 +130,6 @@ void procesar_stdout(t_args_io* peticion, int socket_io) {
     t_list* resp_io = recibir_paquete(socket_io); 
     list_destroy_and_destroy_elements(resp_io, free);
 
-    list_destroy_and_destroy_elements(resp_mem, free);
     eliminar_paquete(req_mem);
     eliminar_paquete(req_io);
 }

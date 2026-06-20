@@ -510,11 +510,11 @@ bool escribir_dato(uint32_t dir_fisica, uint32_t tamanio, void* contenido){
 /*Compactación
 */
 
-bool comparar_por_base(void* segmento1, void segmento2){
+bool comparar_por_base(void* segmento1, void* segmento2){
 	return ((t_segmento*)segmento1)->base < ((t_segmento*)segmento2)->base;
 }
 
-t_list* ordenarTablaSegmentos(){
+t_list* ordenar_tabla_segmentos(){
 
 	t_list* todos_los_segmentos = list_create();
 
@@ -537,7 +537,7 @@ t_list* ordenarTablaSegmentos(){
 
 void compactar(){
 	
-	t_list* segmentos = ordenarTablaSegmentos();
+	t_list* segmentos = ordenar_tabla_segmentos();
 
 	uint32_t acumulador = 0;
 
@@ -574,7 +574,6 @@ void compactar(){
 	
 
 }
-
 
 void mover_segmento(t_segmento* segmento, uint32_t nueva_base, uint32_t tamanio_segmento){
 

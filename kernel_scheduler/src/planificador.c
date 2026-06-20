@@ -698,12 +698,9 @@ t_cpu* buscar_cpu_menos_prioritaria(t_list* cpus_ocupadas) {
     return cpu_victima;
 }
 
-bool cpu_ocupada(t_cpu* cpu){
-    if(cpu->estado_ocupacion == 1){
-        return true;
-    }else{
-        return false;
-    }
+bool cpu_ocupada(void* elemento){
+    t_cpu* cpu = (t_cpu*) elemento;
+    return cpu->estado_ocupacion == 1;
 }
 
 

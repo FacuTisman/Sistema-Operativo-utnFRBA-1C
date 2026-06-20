@@ -6,7 +6,7 @@ t_log* logger_cpu = NULL;
 bool seguir_ejecutando = true;
 bool fue_exit = false;
 bool interrupcion_pendiente = false;
-uint32_t tamanio_segmento_max; 
+extern uint32_t tamanio_segmento_max; 
 
 int esperar_procesos_del_scheduler(int socket_scheduler){
     int op_code = recibir_operacion(socket_scheduler);
