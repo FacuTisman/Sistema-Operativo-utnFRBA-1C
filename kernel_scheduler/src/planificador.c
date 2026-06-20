@@ -561,8 +561,6 @@ void cambiar_estado(t_pcb *proceso, t_estado nuevo_estado)
             pthread_mutex_lock(&mutex_ready);
                 queue_push(cola_ready, proceso);
             pthread_mutex_unlock(&mutex_ready);
-
-
         }
     }
     
