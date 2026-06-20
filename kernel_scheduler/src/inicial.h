@@ -27,6 +27,7 @@ typedef struct{
 	int pid;
 	t_estado estado;
 	int prioridad;
+    int prioridad_actual;
 	int socket_cpu;
 	char* path_instrucciones; //achivo de pseudocodigo
     int cantidad_bloqueos;

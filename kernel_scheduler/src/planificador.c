@@ -87,8 +87,6 @@ void syscall_mutex_lock(t_pcb* proceso, char* nombre) {
         mutex->tomado        = 1;
         mutex->proceso_dueño = proceso;
         log_info(scheduler_logger, "## (%d) Toma el Mutex %s", proceso->pid, nombre);
-        
-        // La CPU sigue ejecutando, no hay que bloquear nada
 
     } else {
         // Mutex ocupado → el proceso se bloquea
@@ -96,11 +94,17 @@ void syscall_mutex_lock(t_pcb* proceso, char* nombre) {
 
         queue_push(mutex->cola_espera, proceso);
 
+        if(proceso->prioridad < mutex->proceso_dueño->prioridad){
+            mutex->proceso_dueño->prioridad_actual = proceso->prioridad_actual;
+        }
+        
         cambiar_estado(proceso, BLOCKED);
-    }
+
+    } 
 }
 
 void syscall_mutex_unlock(t_pcb* proceso, char* nombre) {
+    proceso->prioridad_actual=proceso->prioridad;
     pthread_mutex_lock(&mutex_lista_mutex);
         t_mutex_simulado* mutex = buscar_mutex(nombre);
     pthread_mutex_unlock(&mutex_lista_mutex);

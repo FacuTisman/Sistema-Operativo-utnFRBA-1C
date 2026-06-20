@@ -11,7 +11,6 @@ int recibir_operacion_km(int socket_km) {
         int cod_op = recibir_operacion(socket_km);
         
         if (cod_op == CONEXION_MS) {
-            // Llegó un MS intruso, lo atajamos y guardamos
             t_memory_stick* stick = recibir_info_memory_stick(socket_km);
             
             int socket_stick = crear_conexion(stick->ip, stick->puerto, CPU);
@@ -28,7 +27,6 @@ int recibir_operacion_km(int socket_km) {
             exit(EXIT_FAILURE);
         }
         else {
-            // Era el paquete que el hilo principal estaba esperando (CONTEXTO, INSTRUCCION, etc)
             return cod_op;
         }
     }

@@ -35,14 +35,6 @@ int main(int argc, char* argv[]) {
     enviar_id(conexion_memory,id_cpu);
     log_info(logger_cpu,"Conectado al kernel memory");
 
-    //con este hilo recibe los sticks que debe conectarse
-    int* socket_memory = malloc(sizeof(int));
-    *socket_memory=conexion_memory;
-    
-    pthread_t hilo_atender_km;
-    pthread_create(&hilo_atender_km, NULL, atender_pedidos_km, socket_memory);
-    pthread_detach(hilo_atender_km);
-
     conectar_con_memory_sticks_existentes(conexion_memory);
 
     //Cliente
@@ -51,7 +43,7 @@ int main(int argc, char* argv[]) {
         int pid= esperar_procesos_del_scheduler(conexion_scheduler);
 
         t_contextoEjecucion* contexto= solicitar_contexto(conexion_memory, pid);
- 
+
         ejecutar_ciclo_instruccion(contexto,pid, conexion_memory,conexion_scheduler);
     }
     return 0;

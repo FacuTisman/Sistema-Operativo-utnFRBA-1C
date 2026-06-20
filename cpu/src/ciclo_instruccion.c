@@ -25,11 +25,19 @@ int esperar_procesos_del_scheduler(int socket_scheduler){
 }
 
 t_contextoEjecucion* solicitar_contexto(int socket_memory, int pid){
-    t_paquete* enviar_pid=crear_paquete(OBTENER_CONTEXTO);
-    agregar_a_paquete(enviar_pid, &pid,sizeof(int));
-    enviar_paquete(enviar_pid,socket_memory);
+    t_paquete* enviar_pid = crear_paquete(OBTENER_CONTEXTO);
+    agregar_a_paquete(enviar_pid, &pid, sizeof(int));
+    enviar_paquete(enviar_pid, socket_memory);
     eliminar_paquete(enviar_pid);
-    t_contextoEjecucion* contexto_obtenido= recibir_contexto_sin_opcode(socket_memory);
+    
+    // PASAMOS POR EL ROUTER (Esto ataja los MS si los hay)
+    int cod_op = recibir_operacion_km(socket_memory); 
+    if(cod_op != CONTEXTO) {
+        log_error(logger_cpu, "Esperaba CONTEXTO, llegó: %d", cod_op);
+    }
+    // Como el router ya consumió el opcode (CONTEXTO), leemos el payload
+    t_contextoEjecucion* contexto_obtenido = recibir_contexto(socket_memory);
+    
     return contexto_obtenido;
 }
 
@@ -76,21 +84,20 @@ int check_interrupt(int socket_sc) {
 
 
 char* fetch(t_contextoEjecucion* contexto, int socket_memory){
-    t_paquete* paquete_instruccion=crear_paquete(OBTENER_INSTRUCCION);
-    
-    agregar_a_paquete(paquete_instruccion, &contexto->PC,sizeof(u_int32_t)); 
-    agregar_a_paquete(paquete_instruccion, &contexto->pid,sizeof(int));
-
+    t_paquete* paquete_instruccion = crear_paquete(OBTENER_INSTRUCCION);
+    agregar_a_paquete(paquete_instruccion, &contexto->PC, sizeof(u_int32_t)); 
+    agregar_a_paquete(paquete_instruccion, &contexto->pid, sizeof(int));
     enviar_paquete(paquete_instruccion, socket_memory);
     eliminar_paquete(paquete_instruccion);
 
-    recibir_operacion(socket_memory);
+    // PASAMOS POR EL ROUTER 
+    recibir_operacion_km(socket_memory);
 
-    t_list* valores= recibir_paquete(socket_memory);
+    t_list* valores = recibir_paquete(socket_memory);
     char* instruccion_recibida = strdup((char*) list_get(valores, 0));
     list_destroy_and_destroy_elements(valores, free);
 
-    log_info(logger_cpu,"## PID: %d - FETCH - Program Counter: %d",contexto->pid, contexto->PC);
+    log_info(logger_cpu,"## PID: %d - FETCH - Program Counter: %d", contexto->pid, contexto->PC);
 
     return instruccion_recibida;
 }
@@ -174,7 +181,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             break;
         }
 
-        case COPY_MEM:
+        case COPY_MEM:{
             char* reg_tamanio = partes[1];
 
             uint32_t tamanio = obtener_registro(contexto, reg_tamanio);
@@ -209,10 +216,9 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
                 break;
             }
             
-            uint32_t valor = 0;
-            memcpy(&valor, valor_leido, tamanio);
+           bool ok = escribir_en_sticks_responsables(dir_fisica_destino, tamanio, valor_leido);
 
-            bool ok = escribir_en_sticks_responsables(dir_fisica_destino,tamanio,valor);
+            free(valor_leido);
 
             if (!ok) {
                 enviar_a_scheduler(contexto->pid, SEG_FAULT, socket_scheduler);
@@ -224,10 +230,8 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
                     contexto->pid, dir_fisica_origen, dir_fisica_destino, tamanio);
             }
 
-            
-            
             break;
-            
+    }
         case MOV_IN:{
             op_code cod_op = CPU_LEER_MEMORIA; // O ESCRIBIR_MEMORIA, depende de la lógica que quieran implementar para el MOV_IN/MOV_OUT
             char* reg_datos = partes[1];
@@ -281,7 +285,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
                 break;
             }
 
-            bool ok = escribir_en_sticks_responsables(dir_fisica, tam_registro, (void*)valor_a_escribir);
+            bool ok = escribir_en_sticks_responsables(dir_fisica, tam_registro, &valor_a_escribir);
             if (!ok) {
                 enviar_a_scheduler(contexto->pid, SEG_FAULT, socket_scheduler);
                 seguir_ejecutando = false;
