@@ -8,7 +8,7 @@
     char *puerto_scheduler;
     void ejecutar_sleep(int pid, uint32_t);
     void ejecutar_stdin(int pid, uint32_t);
-    void ejecutar_stdout(int pid, void);  
+    void ejecutar_stdout(int pid, void* a_imprimir, uint32_t cantidad);
 
 int main(int argc, char* argv[]) {
 
@@ -90,8 +90,6 @@ int main(int argc, char* argv[]) {
 
             list_destroy_and_destroy_elements(paquete_io,free);
         }
-
-        log_info(logger, "## PID: %d - FIN de IO", pid);       
     }
 
     //log_destroy(logger);
