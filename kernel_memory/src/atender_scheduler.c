@@ -350,7 +350,7 @@ t_memory_stick* buscar_stick(uint32_t dir_fisica){
 	
 		t_memory_stick* stick=list_get(lista_memory_stick,i);
 
-		if(dir_fisica <= stick->offset_base + stick->tamanio){
+		if(dir_fisica>= stick->offset_base && dir_fisica < stick->offset_base + stick->tamanio){
 			return stick;
 		}
 
@@ -366,7 +366,7 @@ uint32_t tamanioMemoriaLibre() {
 
 	uint32_t tamanioLibre =0;
 	//Creo que faltaria un mutex
-	for(int i=0;list_size(lista_huecos_libres);i++){
+	for(int i=0;i < list_size(lista_huecos_libres);i++){
 		
 		t_hueco_libre* hueco = list_get(lista_huecos_libres,i);
 
@@ -529,9 +529,9 @@ t_list* ordenar_tabla_segmentos(){
 
 	}
 
-	t_list* ordenada = list_sort(todos_los_segmentos,comparar_por_base);
+	list_sort(todos_los_segmentos,comparar_por_base);
 
-	return ordenada;
+	return todos_los_segmentos;
 
 }
 
@@ -547,7 +547,7 @@ void compactar(){
 		uint32_t tamanio_segmento = segmento->limite - segmento->base;
 
 		if(segmento->base != acumulador){
-			mover_segmento(segmento,acumulador);
+			mover_segmento(segmento,acumulador,tamanio_segmento);
 		}
 
 		acumulador += tamanio_segmento;
@@ -555,11 +555,13 @@ void compactar(){
 
 	//Toca calcular el nuevo hueco libre
 
+	uint32_t tamanio_memoria_total = tamanioMemoriaLibre();
+
+
 	list_destroy_and_destroy_elements(lista_huecos_libres,free);
 
 	lista_huecos_libres = list_create();
 
-	uint32_t tamanio_memoria_total = tamanioMemoriaLibre();
 
 	if(acumulador < tamanio_memoria_total){
 		t_hueco_libre* hueco_libre = malloc(sizeof(t_hueco_libre));
@@ -568,7 +570,7 @@ void compactar(){
 		hueco_libre->tamanio = tamanio_memoria_total - acumulador;
 		hueco_libre->id_stick = list_size(lista_huecos_libres);
 
-		list_add (lista_huecos_libres,hueco);
+		list_add (lista_huecos_libres,hueco_libre);
 
 	}
 	
