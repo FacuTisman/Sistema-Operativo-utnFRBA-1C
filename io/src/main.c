@@ -106,13 +106,13 @@ int main(int argc, char* argv[]) {
 }
 
 void ejecutar_sleep(int pid, uint32_t parametro){
-    int tiempo_ms = 1000 * parametro;
+    uint32_t tiempo_ms = 1000 * parametro;
     log_info(logger,"## PID: %d - Haciendo sleep por %d milisegundos", pid, parametro);
     usleep(tiempo_ms);
     
-    t_paquete* paquete = crear_paquete(FIN_IO);
-    enviar_paquete(paquete, conexion_scheduler);
-    eliminar_paquete(paquete);
+    log_info(logger, "## PID: %d - Fin de IO", pid);
+    op_code fin_io = FIN_IO;
+    send(conexion_scheduler,&fin_io,sizeof(int),0);
 }
 
 void ejecutar_stdin(int pid, uint32_t cantidad){
@@ -121,6 +121,8 @@ void ejecutar_stdin(int pid, uint32_t cantidad){
 
     char* buffer_seguro = calloc(1, cantidad);
     strncpy(buffer_seguro, leido, cantidad);
+
+    log_info(logger, "## PID: %d - Fin de IO", pid);
 
     t_paquete* paquete = crear_paquete(FIN_IO);
     agregar_a_paquete(paquete, buffer_seguro, cantidad); 
@@ -136,7 +138,8 @@ void ejecutar_stdout(int pid, void* a_imprimir, uint32_t cantidad){
 
     log_info(logger, "## PID: %d - %.*s", pid, cantidad, contenido);
     
-    t_paquete* paquete = crear_paquete(FIN_IO);
-    enviar_paquete(paquete, conexion_scheduler);
-    eliminar_paquete(paquete);
+
+    log_info(logger, "## PID: %d - Fin de IO", pid);
+    op_code fin_io = FIN_IO;
+    send(conexion_scheduler,&fin_io,sizeof(int),0);
 }

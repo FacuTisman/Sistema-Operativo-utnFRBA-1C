@@ -6,7 +6,7 @@
       "type": "cppdbg",
       "request": "launch",
       "program": "${workspaceFolder}/bin/${workspaceFolderBasename}",
-      "args": ["${workspaceFolder}/kernel_scheduler.config","pseudo/pepito.txt"],
+      "args": ["${workspaceFolder}/kernel_scheduler.config","PLANI_PRE_0.prc"],
       "stopAtEntry": false,
       "cwd": "${workspaceFolder}",
       "environment": [],

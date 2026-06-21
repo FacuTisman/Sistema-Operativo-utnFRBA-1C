@@ -53,11 +53,11 @@ int main(int argc, char* argv[]) {
 	// Enviar puerto (primero largo, luego string)
 	int puerto_len = strlen(puerto_escucha) + 1;
 	send(conexion, &puerto_len, sizeof(uint32_t), 0);
-	send(conexion, puerto_escucha,sizeof(puerto_len), 0);
+	send(conexion, puerto_escucha,puerto_len, 0);
 	//enviar ip
 	int ip_len = strlen(ip_memory) + 1;
 	send(conexion, &ip_len, sizeof(int), 0);
-	send(conexion, ip_memory, sizeof(ip_len), 0);
+	send(conexion, ip_memory, ip_len, 0);
 
 	//enviar tamanio
 	send(conexion, &tamanio_enviar, sizeof(uint32_t), 0);

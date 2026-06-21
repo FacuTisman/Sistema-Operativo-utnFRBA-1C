@@ -120,7 +120,7 @@ void actualizar_contexto(int socket_cliente){
 char* obtener_instruccion(char* path, int numero_linea){
 	FILE* archivo = fopen(path, "r");
 	if (archivo == NULL){
-		log_error(memory_logger,"No se pudo abrir el archivo");
+		log_error(memory_logger,"No se pudo abrir el archivo: %s", path);
 		exit(EXIT_FAILURE);
 	}
 

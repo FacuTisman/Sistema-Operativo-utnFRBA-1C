@@ -173,16 +173,20 @@ void* atender_cpu(void* cpu_a_atender) {
             }
 
             case SYSCALL_EXIT: {
+                t_list* paquete_exit = recibir_paquete(cpu->socket_cpu);
+                list_destroy_and_destroy_elements(paquete_exit, free);
+
                 log_info(scheduler_logger, "## (%d) finalizó su ejecución con motivo de EXIT", proceso->pid);
+                
                 t_paquete* paquete_fin = crear_paquete(SYSCALL_EXIT);
                 agregar_a_paquete(paquete_fin, &proceso->pid, sizeof(int));
+                
                 pthread_mutex_lock(&mutex_conexion_memory);
                     enviar_paquete(paquete_fin, conexion_memory);
                 pthread_mutex_unlock(&mutex_conexion_memory);
-                eliminar_paquete(paquete_fin);
-
-                desalojar_cpu(cpu);
                 
+                eliminar_paquete(paquete_fin);
+                desalojar_cpu(cpu);
                 finalizar_proceso(proceso);
                 break;
             }
