@@ -153,7 +153,22 @@ void* atender_scheduler(void* socket){
 				list_destroy_and_destroy_elements(datos,free);
 				break;
 			}
+			case MEMORIA_DISPONIBLE: {
+				t_list* datos = recibir_paquete(socket_scheduler);
+				int* pid = list_get(datos, 0);
+				int valor_pid = *pid;
+				list_destroy_and_destroy_elements(datos, free);
 
+				// Verificar si los segmentos del proceso caben en memoria disponible
+				// sin disparar compactación. Por ahora podés devolver 1 si hay espacio.
+				//int cabe = (tamanioMemoriaLibre() > 0) ? 1 : 0;
+				int cabe = 1;
+				t_paquete* respuesta = crear_paquete(MEMORIA_DISPONIBLE);
+				agregar_a_paquete(respuesta, &cabe, sizeof(int));
+				enviar_paquete(respuesta, socket_scheduler);
+				eliminar_paquete(respuesta);
+				break;
+			}
 			case SOLICITAR_COMPACTACION:{
 				
 				compactar();

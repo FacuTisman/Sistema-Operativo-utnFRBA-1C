@@ -456,7 +456,7 @@ void recorrer_cola_por_prioridad(){
 
     int cant = cantidad_prioridades(cola_ready_susp);
 
-    for(int prioridad = 0; cant; prioridad++){
+    for(int prioridad = 0; prioridad <= cant; prioridad++){
     int cantidad = queue_size(cola_ready_susp); //va cambiando porque en cada for voy sacando procesos de susp_ready 
     for(int i = 0; i < cantidad; i++){     
 
@@ -464,6 +464,7 @@ void recorrer_cola_por_prioridad(){
     
     if(proceso->prioridad_actual == prioridad && entra_en_memoria(proceso)){
         cambiar_estado(proceso, READY);
+        sem_post(&sem_hay_proceso_en_ready);
     } else{
         queue_push(cola_ready_susp,proceso);
     }
@@ -616,6 +617,9 @@ void cambiar_estado(t_pcb *proceso, t_estado nuevo_estado)
                 pthread_mutex_lock(&array_mutex_cmn[proceso->prioridad_actual]);
                     queue_push(array_cmn[proceso->prioridad_actual],proceso);
                 pthread_mutex_unlock(&array_mutex_cmn[proceso->prioridad_actual]);
+                if(flag_desalojo && strcmp(flag_desalojo,"TRUE")==0){
+                    intentar_desalojar_proceso(proceso);
+                }
             }
             else{// blocked -> ready o suspblock
             pthread_mutex_t* mutex= obtener_mutex(nuevo_estado);
@@ -630,7 +634,7 @@ void cambiar_estado(t_pcb *proceso, t_estado nuevo_estado)
             pthread_mutex_lock(&array_mutex_cmn[proceso->prioridad_actual]);
                 queue_push(array_cmn[proceso->prioridad_actual],proceso);
             pthread_mutex_unlock(&array_mutex_cmn[proceso->prioridad_actual]);
-            if(flag_desalojo){
+            if(flag_desalojo && strcmp(flag_desalojo,"TRUE")==0){
                 intentar_desalojar_proceso(proceso);
             }
             }
@@ -638,6 +642,22 @@ void cambiar_estado(t_pcb *proceso, t_estado nuevo_estado)
             pthread_mutex_lock(&mutex_ready);
                 queue_push(cola_ready, proceso);
             pthread_mutex_unlock(&mutex_ready);
+        }
+    }else if(estado_anterior == SUSP_READY){
+        t_queue *cola_destino = obtener_cola_destino(nuevo_estado);
+        if(cola_destino == NULL){ // Si estamos en CMN
+            pthread_mutex_lock(&array_mutex_cmn[proceso->prioridad_actual]);
+                queue_push(array_cmn[proceso->prioridad_actual], proceso);
+            pthread_mutex_unlock(&array_mutex_cmn[proceso->prioridad_actual]);
+            if(flag_desalojo && strcmp(flag_desalojo,"TRUE")==0){
+                intentar_desalojar_proceso(proceso);
+            }
+        }
+        else{ // Si es FIFO o RR
+            pthread_mutex_t* mutex = obtener_mutex(nuevo_estado);
+            pthread_mutex_lock(mutex);
+                queue_push(cola_destino, proceso);
+            pthread_mutex_unlock(mutex);
         }
     }
     
@@ -670,6 +690,12 @@ void intentar_desalojar_proceso(t_pcb* proceso_nuevo){
         return;
     }
     t_pcb* proceso_corriendo = buscar_proceso_por_pid(cpu_victima->pid_ejecutandose);
+
+    if(proceso_corriendo == NULL){
+        list_destroy(cpus_ocupadas);
+        return;
+    }
+
     if(proceso_nuevo->prioridad < proceso_corriendo->prioridad){
         op_code interrupcion = DESALOJO_PRIORIDAD;
         send(cpu_victima->socket_cpu, &interrupcion, sizeof(int), 0);
@@ -682,20 +708,20 @@ void intentar_desalojar_proceso(t_pcb* proceso_nuevo){
 }
 
 t_cpu* buscar_cpu_menos_prioritaria(t_list* cpus_ocupadas) {
-    t_cpu* cpu_victima = malloc(sizeof(t_cpu));
-    int    min_prio    = -1; // arranca en -1 para que la primera sea la minima y de ahi va comparando
+    t_cpu* cpu_victima = NULL;
+    int    min_prio    = -1; 
 
     for (int i = 0; i < list_size(cpus_ocupadas); i++) {
         t_cpu* cpu = list_get(cpus_ocupadas, i);
         t_pcb* proc = buscar_proceso_por_pid(cpu->pid_ejecutandose);
         if (proc == NULL) continue;
 
-        if (proc->prioridad > min_prio) { // número mayor = menos prioritario
+        if (proc->prioridad > min_prio) { 
             min_prio   = proc->prioridad;
             cpu_victima = cpu;
         }
     }
-    return cpu_victima;
+    return cpu_victima; 
 }
 
 bool cpu_ocupada(void* elemento){
@@ -752,12 +778,13 @@ t_pcb* seleccionar_proceso_cmn(){
         for(int i = 0; i < cantidad_colas; i ++){
         
         pthread_mutex_lock(&array_mutex_cmn[i]);
-            t_pcb* proceso_obtenido = queue_pop(array_cmn[i]);
+            if(!queue_is_empty(array_cmn[i])) {
+                t_pcb* proceso_obtenido = queue_pop(array_cmn[i]);
+                pthread_mutex_unlock(&array_mutex_cmn[i]);
+                return proceso_obtenido; 
+            }
         pthread_mutex_unlock(&array_mutex_cmn[i]);
         
-        if(proceso_obtenido != NULL){
-            return proceso_obtenido;
-        }
     }
 
     return NULL;
