@@ -2,6 +2,7 @@
 
 
 t_list* lista_memory_sticks = NULL;
+int id_cpu_global;
 
 void conectar_con_memory_sticks_existentes(int socket_memory){
     t_paquete* solicitud_conexion= crear_paquete(CONEXION_MS);
@@ -22,6 +23,8 @@ int recibir_operacion_km(int socket_km) {
             pthread_mutex_lock(&mutex_lista_ms);
                 list_add(lista_memory_sticks, stick);
             pthread_mutex_unlock(&mutex_lista_ms);
+
+            enviar_id(socket_stick, id_cpu_global);
             
             log_info(logger_cpu, "Se conectó un nuevo Memory Stick: %d en puerto %s", stick->id, stick->puerto);
         } 

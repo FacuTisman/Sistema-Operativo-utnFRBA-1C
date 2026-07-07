@@ -363,6 +363,22 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             agregar_a_paquete(paquete, &contexto->pid, sizeof(int));
 
             mandar_syscall(socket_scheduler, paquete);
+
+            recibir_operacion(socket_scheduler);
+            t_list* basura_confirmacion = recibir_paquete(socket_scheduler);
+            list_destroy_and_destroy_elements(basura_confirmacion, free);
+
+
+            t_contextoEjecucion* con_actualizado = solicitar_contexto(socket_memory, contexto->pid);
+            
+
+            list_destroy_and_destroy_elements(contexto->tabla_segmentos, free);
+            
+
+            contexto->tabla_segmentos = con_actualizado->tabla_segmentos;
+            
+
+            free(con_actualizado);
             
             break;
         }
@@ -378,6 +394,22 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
 
             mandar_syscall(socket_scheduler, paquete);
             
+            recibir_operacion(socket_scheduler);
+            t_list* basura_confirmacion = recibir_paquete(socket_scheduler);
+            list_destroy_and_destroy_elements(basura_confirmacion, free);
+
+
+            t_contextoEjecucion* con_actualizado = solicitar_contexto(socket_memory, contexto->pid);
+            
+
+            list_destroy_and_destroy_elements(contexto->tabla_segmentos, free);
+            
+
+            contexto->tabla_segmentos = con_actualizado->tabla_segmentos;
+            
+
+            free(con_actualizado);
+
             break;
         }
 
@@ -639,14 +671,23 @@ bool traducir_direccion_mmu(t_contextoEjecucion* contexto, uint32_t dir_logica, 
     uint32_t num_segmento = dir_logica / tamanio_segmento_max; // división entera para obtener el número de segmento
     uint32_t offset = dir_logica % tamanio_segmento_max; // el resto es el offset dentro del 
     
-    if (num_segmento >= list_size(contexto->tabla_segmentos)) {
-    log_error(logger_cpu, "PID: %d - SEG_FAULT - Segmento inexistente: %u",contexto->pid, num_segmento);
-    return false;
+    t_segmento* segmento = NULL;
+    for(int i = 0; i < list_size(contexto->tabla_segmentos); i++){
+        t_segmento* s = list_get(contexto->tabla_segmentos, i);
+        if(s->id_segmento == num_segmento){
+            segmento = s;
+            break;
+        }
     }
 
-    t_segmento* segmento = list_get(contexto->tabla_segmentos, num_segmento);
+    if (segmento == NULL) {
+        log_error(logger_cpu, "PID: %d - SEG_FAULT - Segmento inexistente: %u", contexto->pid, num_segmento);
+        return false;
+    }
 
-    if (offset + tamanio > segmento->limite) {
+    uint32_t tamanio_real_segmento = segmento->limite - segmento->base;
+
+    if (offset + tamanio > tamanio_real_segmento) {
     log_error(logger_cpu, "PID: %d - SEG_FAULT - Offset: %u - Tamaño: %u - Límite: %u",contexto->pid, offset, tamanio, segmento->limite);
     return false;
     }

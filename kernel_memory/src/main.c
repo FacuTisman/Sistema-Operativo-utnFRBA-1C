@@ -100,7 +100,11 @@ void *atender_cliente(void* socket){
 		stick->offset_base = offset;
 		stick->tamanio = tamanio; 
 	
-
+		
+		t_paquete* paquete_offset = crear_paquete(OFFSET_MEMORY_STICK);
+		agregar_a_paquete(paquete_offset,&offset,sizeof(uint32_t));
+		enviar_paquete(paquete_offset,socket_cliente);
+		eliminar_paquete(paquete_offset);
 
 		pthread_mutex_lock(&mutex_lista_ms);
 			list_add(lista_memory_stick,stick);
@@ -149,10 +153,10 @@ void *atender_cliente(void* socket){
 		t_paquete* notificar_scheduler = crear_paquete(AGREGO_MEMORIA);
 		enviar_paquete(notificar_scheduler,socket_scheduler_global);
 		eliminar_paquete(notificar_scheduler);
-
+/*
 		pthread_t hilo_ms;
 		pthread_create(&hilo_ms, NULL, atender_memory_stick, stick);
-		pthread_detach(hilo_ms);
+		pthread_detach(hilo_ms);*/
 		break;
 	}
 	case SWAP:

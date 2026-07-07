@@ -17,6 +17,8 @@ int main(int argc, char* argv[]) {
 	char* archivo_config = strdup(argv[1]);
     int id_cpu = atoi(argv[2]);
 
+    id_cpu_global=id_cpu;
+
     logger_cpu = log_create("cpu.log","CPU_LOGGER",1,LOG_LEVEL_INFO);
     
     t_config* config= config_create(archivo_config);
@@ -34,7 +36,7 @@ int main(int argc, char* argv[]) {
     int conexion_memory=crear_conexion(ip_kernel_memory,puerto_kernel_memory, CPU);
     enviar_id(conexion_memory,id_cpu);
 
-    tamanio_segmento_max= recv(conexion_memory, &tamanio_segmento_max, sizeof(uint32_t), MSG_WAITALL);
+    recv(conexion_memory, &tamanio_segmento_max, sizeof(uint32_t), MSG_WAITALL);
 
     log_info(logger_cpu,"Conectado al kernel memory");
 

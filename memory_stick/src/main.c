@@ -64,6 +64,7 @@ int main(int argc, char* argv[]) {
 
 	sem_wait(&sem_offset);
     //Servidor
+
     
     int server_memory_stick = iniciar_servidor(logger_stick,puerto_escucha,"Memory stick conectado");
 	log_info(logger_stick, "Servidor listo para recibir al socket_cliente (Cpu)");
@@ -114,7 +115,6 @@ void* atender_cliente(void* socket_ptr){
 
 void* atender_cpu(void* socket){
 	int socket_cliente = *(int *)socket;
-	
 	free(socket);
 	while(1){
 		int cod_op = recibir_operacion(socket_cliente);
@@ -167,6 +167,7 @@ void* atender_pedidos_km(void* arg) {
 				pthread_mutex_unlock(&mutex_offset_obtenido);
 
 				list_destroy_and_destroy_elements(paquete_offset,free);
+
 				sem_post(&sem_offset);
 				break;
 			}

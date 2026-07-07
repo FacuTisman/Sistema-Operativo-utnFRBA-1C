@@ -131,7 +131,7 @@ void* atender_cpu(void* cpu_a_atender) {
                 else if(respuesta==2){
                     // desaloja CPUs, espera confirmación, etc.
                     log_info(scheduler_logger,"## Inicio de compactacion");
-                    manejar_compactacion();
+                    manejar_compactacion(cpu);
                     mandar_confirmacion_a_cpu(cpu);
                 }
                 break;
@@ -191,8 +191,22 @@ void* atender_cpu(void* cpu_a_atender) {
                 break;
             }
             case SEG_FAULT:{
-                log_info(scheduler_logger, "Se obtuvo un Segmentation Fault");
-                exit(EXIT_FAILURE);
+                t_list* datos = recibir_paquete(cpu->socket_cpu);
+                list_destroy_and_destroy_elements(datos, free);
+
+                log_info(scheduler_logger, "## (%d) finalizó su ejecución con motivo de SEG_FAULT",
+                        proceso->pid);
+
+                t_paquete* paquete_fin = crear_paquete(SYSCALL_EXIT);
+                agregar_a_paquete(paquete_fin, &proceso->pid, sizeof(int));
+                pthread_mutex_lock(&mutex_conexion_memory);
+                    enviar_paquete(paquete_fin, conexion_memory);
+                pthread_mutex_unlock(&mutex_conexion_memory);
+                eliminar_paquete(paquete_fin);
+
+                desalojar_cpu(cpu);
+                finalizar_proceso(proceso);
+                break;
             }
             case COMPACTACION:{
                 t_list* datos = recibir_paquete(cpu->socket_cpu);                
@@ -295,11 +309,12 @@ void mandar_info_segmento_memory(int tamanio, int id, int pid){
     eliminar_paquete(paquete_a_enviar);
 }
 
-void manejar_compactacion(){
+void manejar_compactacion(t_cpu* cpu){
     sem_wait(&sem_gate_planificador); //bloqueo el planificador de cp
     //se necesita compactacion
 
-    suspender_todos_los_procesos();
+    suspender_todos_los_procesos(cpu);
+    log_info(scheduler_logger,"suspendi todos los procesos");
     
     t_paquete* solicitud_compactacion =crear_paquete(SOLICITAR_COMPACTACION);
     pthread_mutex_lock(&mutex_conexion_memory);
@@ -309,10 +324,12 @@ void manejar_compactacion(){
     sem_post(&sem_gate_planificador);
 }
 
-void suspender_todos_los_procesos(){
+void suspender_todos_los_procesos(t_cpu* cpu_solicitante){
+    int socket_solicitante = cpu_solicitante ? cpu_solicitante->socket_cpu : -1;
+
     bool cpus_ocupadas(void* cpu){
 		t_cpu* cpu_ocupada = (t_cpu*) cpu;
-		return cpu_ocupada->estado_ocupacion == 1;
+		return cpu_ocupada->estado_ocupacion == 1 && cpu_ocupada->socket_cpu != socket_solicitante;
 	}
     int interrupcion= COMPACTACION;
     pthread_mutex_lock(&mutex_cpus);
@@ -333,6 +350,9 @@ void suspender_todos_los_procesos(){
 
 void mandar_confirmacion_a_cpu(t_cpu* cpu){
     t_paquete* paquete=crear_paquete(SYSCALL_MEM_ALLOC);
-    enviar_paquete(paquete,cpu->socket_cpu);
-    eliminar_paquete(paquete);
+    int ok = 1; 
+    agregar_a_paquete(paquete, &ok, sizeof(int));
+    
+    enviar_paquete(paquete, cpu->socket_cpu);
+    eliminar_paquete(paquete);  
 }

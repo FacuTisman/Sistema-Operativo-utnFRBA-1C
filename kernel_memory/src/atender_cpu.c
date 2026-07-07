@@ -15,7 +15,7 @@ void* atender_cpu(void* socket){
 		int cod_op = recibir_operacion(socket_cliente);
 		switch (cod_op) {
 		case OBTENER_INSTRUCCION:
-			usleep(INSTRUCTION_DELAY);
+			usleep(INSTRUCTION_DELAY*1000);
 			buscar_instruccion(socket_cliente);
 			break;
 		case OBTENER_CONTEXTO:

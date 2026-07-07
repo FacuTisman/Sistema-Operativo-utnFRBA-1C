@@ -48,6 +48,12 @@ void* atender_scheduler(void* socket){
 				pthread_mutex_lock(&mutex_procesos);
 					t_proceso* proceso = buscar_proceso(valor_pid);
 					if (proceso != NULL) {
+						while (!list_is_empty(proceso->contexto->tabla_segmentos)) {
+							int i=0;
+							t_segmento* seg = list_get(proceso->contexto->tabla_segmentos, i);							
+							eliminar_segmento(valor_pid, seg->id_segmento); 
+							i++;
+						}
 						bool mismo_pid(void* e) { return ((t_proceso*)e)->pid == valor_pid; }
 						list_remove_by_condition(lista_procesos, mismo_pid);
 						list_destroy_and_destroy_elements(proceso->contexto->tabla_segmentos, free);
@@ -64,10 +70,10 @@ void* atender_scheduler(void* socket){
 				
 				t_list* datos =recibir_paquete(socket_scheduler);
 
-				int* pid = list_get(datos,0);
-				int* id_segmento = list_get(datos,1);
-				uint32_t* tamanio = list_get(datos, 2);
-
+				int* id_segmento = list_get(datos,0);
+				uint32_t* tamanio = list_get(datos, 1);
+				int* pid = list_get(datos,2);
+				
 				//mas jaja, falta crearlo  
 				int resultado = crear_segmento(*pid, *id_segmento,*tamanio,socket_scheduler);
 
@@ -83,11 +89,14 @@ void* atender_scheduler(void* socket){
 			case ELIMINAR_SEGMENTO: {
 				
 				t_list* datos =recibir_paquete(socket_scheduler);
-				int* pid = list_get(datos,0);
-				int* id_seg = list_get(datos,1);
+				
+				int* id_seg = list_get(datos,0);
+				int* pid = list_get(datos,1);
+				
+				eliminar_segmento(*pid,*id_seg);
 
 				list_destroy_and_destroy_elements(datos, free);
-				eliminar_segmento(*pid,*id_seg);
+				
 				
 				int ok = 1; 
                 t_paquete* respuesta = crear_paquete(RESPUESTA_ELIMINAR_SEGMENTO);
@@ -173,7 +182,7 @@ void* atender_scheduler(void* socket){
 				
 				compactar();
 
-				usleep(COMPACTION_DELAY);
+				usleep(COMPACTION_DELAY*1000);
 
 				t_paquete* paquete_respuesta = crear_paquete(COMPACTACION_FINALIZADA);
 				enviar_paquete(paquete_respuesta,socket_scheduler);
@@ -217,13 +226,15 @@ int crear_segmento(int pid, int id_segmento, uint32_t tamanio,int socket_schedul
 
 	//Es cuando surge la compactación
 
-	if (huecoLibre == NULL && memoria_libre>= tamanio){
-		//No tenemos un hueco contiguo
-
-		log_info(memory_logger, "sin espacio, solicitar compactacion");
-		return 2;
-	
-	}
+	if (huecoLibre == NULL) {
+        if(memoria_libre >= tamanio) {
+            log_info(memory_logger, "Sin espacio contiguo, solicitar compactacion");
+            return 2; // 2 significa COMPACTAR
+        } else {
+            log_info(memory_logger, "Out Of Memory absoluto");
+            return 0; // 0 significa ERROR/OOM
+        }
+    }
 
 	t_segmento* segmento = malloc(sizeof(t_segmento));
 	segmento->id_segmento = id_segmento;
@@ -253,10 +264,10 @@ int crear_segmento(int pid, int id_segmento, uint32_t tamanio,int socket_schedul
 	//se mando el segmento a la tabla de procesos
 	list_add(proceso->contexto->tabla_segmentos,segmento);
 
-	log_info(memory_logger,"...");
+	log_info(memory_logger, "## PID: %d - Segmento Creado %d - Tamaño: %d",proceso->pid,segmento->id_segmento,tamanio);
 
 
-	return 0;
+	return 1;
 
 }
 
@@ -451,7 +462,7 @@ bool leer_dato(uint32_t dir_fisica, uint32_t tamanio, void* contenido){
 		uint32_t leer = (tamanio-leido) < disponible_stick ? (tamanio-leido) : disponible_stick;
 
 		//llevar eso a memory stick
-		t_paquete* paquete = crear_paquete(LEER_MEMORIA);
+		t_paquete* paquete = crear_paquete(KERNEL_LEER_MEMORIA);
 		uint32_t dir_mandar = dir_fisica + leido;
 		agregar_a_paquete(paquete, &dir_mandar, sizeof(uint32_t));
 		agregar_a_paquete(paquete,&leer, sizeof(uint32_t));
@@ -502,7 +513,7 @@ bool escribir_dato(uint32_t dir_fisica, uint32_t tamanio, void* contenido){
 		uint32_t escribir = (tamanio-escrito) < disponible_stick ? (tamanio-escrito) : disponible_stick;
 
 		//pa stick
-		t_paquete* paquete = crear_paquete(ESCRIBIR_MEMORIA);
+		t_paquete* paquete = crear_paquete(KERNEL_ESCRIBIR_MEMORIA);
 		uint32_t dir_mandar = dir_fisica + escrito;
 
 		agregar_a_paquete(paquete,&dir_mandar, sizeof(uint32_t));

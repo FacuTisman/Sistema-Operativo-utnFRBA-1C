@@ -9,7 +9,15 @@
       "args": ["${workspaceFolder}/kernel_memory.config"],
       "stopAtEntry": false,
       "cwd": "${workspaceFolder}",
-      "environment": [],
+      "environment": [
+          {
+              "name": "DEBUGINFOD_URLS",
+              "value": ""
+          }
+      ],
+      
+      "miDebuggerArgs": "-iex 'set debuginfod enabled off'",
+
       "externalConsole": false,
       "linux": {
         "MIMode": "gdb"
@@ -18,10 +26,11 @@
         "MIMode": "lldb"
       },
       "setupCommands": [
-        {
-          "text": "-enable-pretty-printing",
-          "ignoreFailures": true
-        }
+          {
+              "description": "Deshabilitar descargas de debuginfod",
+              "text": "set debuginfod enabled off",
+              "ignoreFailures": true
+          }
       ],
       "preLaunchTask": "build"
     }
