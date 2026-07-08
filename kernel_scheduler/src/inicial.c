@@ -118,6 +118,9 @@ void* atender_memory(void* socket){
 
             // Notificaciones asíncronas de KM
             case COMPACTACION_FINALIZADA:{
+                t_list* basura = recibir_paquete(conexion_memory);
+                list_destroy_and_destroy_elements(basura, free);
+                
                 sem_post(&sem_compactacion); 
                 sem_post(&sem_se_aniadio_memoria); //dice despues de realizar una compactacion
                 log_info(scheduler_logger,"## Fin de compactacion");
@@ -159,9 +162,14 @@ void* atender_memory(void* socket){
                 break;
             }
 
+            
             case -1:
                 log_error(scheduler_logger, "KM desconectado");
                 return NULL;
+            
+            default:
+                log_warning(scheduler_logger, "Operación desconocida recibida: %d", cod_op);
+                break;
         }
     }
 }

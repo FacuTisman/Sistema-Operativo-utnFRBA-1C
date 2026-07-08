@@ -117,23 +117,24 @@ void* atender_cpu(void* cpu_a_atender) {
                     respuesta = respuesta_km;
                 pthread_mutex_unlock(&mutex_conexion_memory);
                 list_destroy_and_destroy_elements(paquete,free);
-                
-                if(respuesta==0){
-                    //no se pudo
-                    log_error(scheduler_logger,"No hubo memoria ni con una compactacion");
-                    desalojar_cpu(cpu);
-                    finalizar_proceso(proceso);
-                }
-                else if(respuesta==1){
-                    //se pudo
-                    mandar_confirmacion_a_cpu(cpu);
-                }
-                else if(respuesta==2){
+                if(respuesta==2){
                     // desaloja CPUs, espera confirmación, etc.
                     log_info(scheduler_logger,"## Inicio de compactacion");
                     manejar_compactacion(cpu);
-                    mandar_confirmacion_a_cpu(cpu);
+                   pthread_mutex_lock(&mutex_conexion_memory);
+                        mandar_info_segmento_memory(tamanio, id, cpu->pid_ejecutandose);
+                        sem_wait(&sem_respuesta_km);
+                        respuesta = respuesta_km;
+                    pthread_mutex_unlock(&mutex_conexion_memory);
                 }
+                if (respuesta == 1) {
+                    mandar_confirmacion_a_cpu(cpu);
+                } else {
+                    desalojar_cpu(cpu);
+                    finalizar_proceso(proceso);
+                    log_error(scheduler_logger,"No hubo memoria ni con compactacion"); 
+                }
+                
                 break;
                 
             }
@@ -317,6 +318,8 @@ void manejar_compactacion(t_cpu* cpu){
     log_info(scheduler_logger,"suspendi todos los procesos");
     
     t_paquete* solicitud_compactacion =crear_paquete(SOLICITAR_COMPACTACION);
+    int ok = 1; 
+    agregar_a_paquete(solicitud_compactacion, &ok, sizeof(int));
     pthread_mutex_lock(&mutex_conexion_memory);
         enviar_paquete(solicitud_compactacion,conexion_memory);
     pthread_mutex_unlock(&mutex_conexion_memory);

@@ -244,6 +244,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             if (!dir_valida) {
                 enviar_a_scheduler(contexto->pid, SEG_FAULT, socket_scheduler);
                 seguir_ejecutando = false;
+                fue_exit = true;
                 break;
             }
 
@@ -280,6 +281,7 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             if (!dir_valida) {
                 enviar_a_scheduler(contexto->pid, SEG_FAULT, socket_scheduler);
                 seguir_ejecutando = false;
+                fue_exit = true;
                 break;
             }
 
@@ -363,8 +365,12 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             agregar_a_paquete(paquete, &contexto->pid, sizeof(int));
 
             mandar_syscall(socket_scheduler, paquete);
-
-            recibir_operacion(socket_scheduler);
+            int op_confirmacion = recibir_operacion(socket_scheduler);
+            while (op_confirmacion == FIN_QUANTUM || op_confirmacion == 54) {
+                log_warning(logger_cpu, "Llegó FIN_QUANTUM mientras esperaba MEM_ALLOC");
+                interrupcion_pendiente = true;
+                op_confirmacion = recibir_operacion(socket_scheduler);
+            }
             t_list* basura_confirmacion = recibir_paquete(socket_scheduler);
             list_destroy_and_destroy_elements(basura_confirmacion, free);
 
@@ -393,8 +399,12 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             agregar_a_paquete(paquete, &contexto->pid, sizeof(int));
 
             mandar_syscall(socket_scheduler, paquete);
-            
-            recibir_operacion(socket_scheduler);
+            int op_confirmacion = recibir_operacion(socket_scheduler);
+            while (op_confirmacion == FIN_QUANTUM || op_confirmacion == 54) {
+                log_warning(logger_cpu, "Llegó FIN_QUANTUM mientras esperaba MEM_ALLOC");
+                interrupcion_pendiente = true;
+                op_confirmacion = recibir_operacion(socket_scheduler);
+            }
             t_list* basura_confirmacion = recibir_paquete(socket_scheduler);
             list_destroy_and_destroy_elements(basura_confirmacion, free);
 

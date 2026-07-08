@@ -179,12 +179,15 @@ void* atender_scheduler(void* socket){
 				break;
 			}
 			case SOLICITAR_COMPACTACION:{
-				
+				t_list* basura = recibir_paquete(socket_scheduler);
+    			list_destroy_and_destroy_elements(basura, free);
 				compactar();
-
+				
 				usleep(COMPACTION_DELAY*1000);
-
+				log_info(memory_logger,"LE GANAMOS A EGIPTO ESTA LOCURAAAAAAAAA");
 				t_paquete* paquete_respuesta = crear_paquete(COMPACTACION_FINALIZADA);
+				int ok = 1; 
+   				agregar_a_paquete(paquete_respuesta, &ok, sizeof(int));
 				enviar_paquete(paquete_respuesta,socket_scheduler);
 				eliminar_paquete(paquete_respuesta);
 
@@ -195,8 +198,8 @@ void* atender_scheduler(void* socket){
 				exit(EXIT_FAILURE);
 				break;
 			default:
-				log_warning(memory_logger, "Operacion desconocida para scheduler");
-				break;
+                log_warning(memory_logger, "Operación desconocida recibida de SCHEDULER: %d", cod_op);
+                break;
 		}
 	}
 
@@ -470,6 +473,10 @@ bool leer_dato(uint32_t dir_fisica, uint32_t tamanio, void* contenido){
 		eliminar_paquete(paquete);
 		
 		//aca viene stick
+		int op_code = recibir_operacion(stick->socket);
+        if(op_code != MEMORIA_LEIDA) {
+            log_error(memory_logger, "Se esperaba MEMORIA_LEIDA, llegó: %d", op_code);
+        }
 		t_list* respuesta = recibir_paquete(stick->socket);
 		void* byte_leidos = list_get(respuesta,0);
 		memcpy((char*)contenido + leido, byte_leidos,leer);
@@ -523,8 +530,13 @@ bool escribir_dato(uint32_t dir_fisica, uint32_t tamanio, void* contenido){
 		enviar_paquete(paquete, stick->socket);
 		eliminar_paquete(paquete);
 
+		int op_code = recibir_operacion(stick->socket);
+        if(op_code != MEMORIA_ESCRITA) {
+            log_error(memory_logger, "Se esperaba MEMORIA_ESCRITA, llegó: %d", op_code);
+        }
 		//vendria algo de stick ?
-		recibir_paquete(stick->socket);
+		t_list* respuesta=recibir_paquete(stick->socket);
+		list_destroy_and_destroy_elements(respuesta, free);
 		//luego agrego lo que faltaría
 
 		escrito+=escribir;
@@ -576,6 +588,7 @@ void compactar(){
 
 		if(segmento->base != acumulador){
 			mover_segmento(segmento,acumulador,tamanio_segmento);
+			
 		}
 
 		acumulador += tamanio_segmento;
@@ -591,13 +604,12 @@ void compactar(){
 	lista_huecos_libres = list_create();
 
 
-	if(acumulador < tamanio_memoria_total){
+	if(tamanio_memoria_total > 0){
 		t_hueco_libre* hueco_libre = malloc(sizeof(t_hueco_libre));
 
 		hueco_libre->base = acumulador;
-		hueco_libre->tamanio = tamanio_memoria_total - acumulador;
+		hueco_libre->tamanio = tamanio_memoria_total;
 		hueco_libre->id_stick = list_size(lista_huecos_libres);
-
 		list_add (lista_huecos_libres,hueco_libre);
 
 	}
