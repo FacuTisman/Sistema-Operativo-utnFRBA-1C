@@ -445,6 +445,8 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
 
             uint32_t dir_fisica;
 
+            // Solo validamos bounds y SEG_FAULT acá; la traducción real a física
+            // la hace Kernel Memory al momento de leer (post-compactación).
             bool dir_valida = traducir_direccion_mmu(contexto, dir_logica, tam_registro, &dir_fisica);
 
             if (!dir_valida) {
@@ -453,10 +455,11 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
                 break;
             }
 
-            t_paquete* paquete = crear_paquete(cod_op); 
-            agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
+            t_paquete* paquete = crear_paquete(cod_op);
+            agregar_a_paquete(paquete, &dir_logica, sizeof(uint32_t));
             agregar_a_paquete(paquete, &tam_registro, sizeof(uint32_t));
-            
+            agregar_a_paquete(paquete, &contexto->pid, sizeof(int));
+
             mandar_syscall(socket_scheduler, paquete);
             finalizar_syscall_bloqueante(contexto, &pc_modificado, &seguir_ejecutando);
             break;
@@ -471,6 +474,8 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             uint32_t tam_registro = obtener_registro(contexto, reg_tam);
 
             uint32_t dir_fisica;
+            // Solo validamos bounds y SEG_FAULT acá; la traducción real a física
+            // la hace Kernel Memory al momento de escribir (post-compactación).
             bool dir_valida = traducir_direccion_mmu(contexto, dir_logica, tam_registro, &dir_fisica);
 
             if (!dir_valida) {
@@ -479,10 +484,11 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
                 break;
             }
 
-            t_paquete* paquete = crear_paquete(cod_op); 
-            agregar_a_paquete(paquete, &dir_fisica, sizeof(uint32_t));
+            t_paquete* paquete = crear_paquete(cod_op);
+            agregar_a_paquete(paquete, &dir_logica, sizeof(uint32_t));
             agregar_a_paquete(paquete, &tam_registro, sizeof(uint32_t));
-            
+            agregar_a_paquete(paquete, &contexto->pid, sizeof(int));
+
             mandar_syscall(socket_scheduler, paquete);
             finalizar_syscall_bloqueante(contexto, &pc_modificado, &seguir_ejecutando);
             break;

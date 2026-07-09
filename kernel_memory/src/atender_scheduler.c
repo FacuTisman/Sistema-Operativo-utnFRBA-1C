@@ -110,14 +110,17 @@ void* atender_scheduler(void* socket){
 
 				t_list* datos = recibir_paquete(socket_scheduler);
 
-				uint32_t* dir_fisica= list_get(datos,0);
-				void* contenido = list_get(datos,1);
-				uint32_t* tamanio = list_get(datos,2);
+				int* pid_w = list_get(datos,0);
+				uint32_t* dir_logica = list_get(datos,1);
+				void* contenido = list_get(datos,2);
+				uint32_t* tamanio = list_get(datos,3);
 
-				bool validar = escribir_dato(*dir_fisica,*tamanio,contenido);
-				
+				uint32_t dir_fisica_w;
+				bool ok_trad = traducir_direccion_km(*pid_w, *dir_logica, *tamanio, &dir_fisica_w);
+
+				bool validar = ok_trad && escribir_dato(dir_fisica_w,*tamanio,contenido);
+
 				if(!validar){
-					free(contenido);
 					list_destroy_and_destroy_elements(datos,free);
 					break;
 				}
@@ -134,13 +137,16 @@ void* atender_scheduler(void* socket){
 			}
 			case LEER_DATO: {
 				t_list* datos = recibir_paquete(socket_scheduler);
-				uint32_t* dir_fisica = list_get(datos,0);
+				int* pid_r = list_get(datos,0);
+				uint32_t* dir_logica = list_get(datos,1);
+				uint32_t* tamanio = list_get(datos,2);
 
-				uint32_t* tamanio = list_get(datos,1);
-				
 				void* contenido = malloc(*tamanio);
 
-				bool validar = leer_dato(*dir_fisica,*tamanio,contenido);
+				uint32_t dir_fisica_r;
+				bool ok_trad = traducir_direccion_km(*pid_r, *dir_logica, *tamanio, &dir_fisica_r);
+
+				bool validar = ok_trad && leer_dato(dir_fisica_r,*tamanio,contenido);
 
 				if(!validar){
 					free(contenido);
@@ -448,6 +454,47 @@ t_hueco_libre* seleccionar_hueco(uint32_t tamanio){
 
 */
 
+/* Traduce una dirección lógica del proceso a física usando su tabla de
+   segmentos (autoritativa y ya actualizada por la compactación). Replica la
+   MMU de la CPU. Devuelve false ante SEG_FAULT (segmento inexistente o fuera
+   de límite). */
+bool traducir_direccion_km(int pid, uint32_t dir_logica, uint32_t tamanio, uint32_t* dir_fisica){
+
+	t_proceso* proceso = buscar_proceso(pid);
+	if(proceso == NULL){
+		log_error(memory_logger, "Traducción: PID %d inexistente", pid);
+		return false;
+	}
+
+	uint32_t num_segmento = dir_logica / (uint32_t)SEGMENT_MAX_SIZE;
+	uint32_t offset = dir_logica % (uint32_t)SEGMENT_MAX_SIZE;
+
+	t_list* tabla = proceso->contexto->tabla_segmentos;
+	t_segmento* segmento = NULL;
+	for(int i = 0; i < list_size(tabla); i++){
+		t_segmento* s = list_get(tabla, i);
+		if(s->id_segmento == (int)num_segmento){
+			segmento = s;
+			break;
+		}
+	}
+
+	if(segmento == NULL){
+		log_error(memory_logger, "PID: %d - SEG_FAULT - Segmento inexistente: %u", pid, num_segmento);
+		return false;
+	}
+
+	uint32_t tamanio_real_segmento = segmento->limite - segmento->base;
+	if(offset + tamanio > tamanio_real_segmento){
+		log_error(memory_logger, "PID: %d - SEG_FAULT - Offset: %u - Tamaño: %u - Límite segmento: %u",
+			pid, offset, tamanio, tamanio_real_segmento);
+		return false;
+	}
+
+	*dir_fisica = segmento->base + offset;
+	return true;
+}
+
 bool leer_dato(uint32_t dir_fisica, uint32_t tamanio, void* contenido){
 
 	uint32_t leido =0;
@@ -460,7 +507,7 @@ bool leer_dato(uint32_t dir_fisica, uint32_t tamanio, void* contenido){
 			return false;
 		}
 
-		uint32_t disponible_stick = (stick->offset_base + stick->tamanio) - dir_fisica;
+		uint32_t disponible_stick = (stick->offset_base + stick->tamanio) - (dir_fisica + leido);
 
 		uint32_t leer = (tamanio-leido) < disponible_stick ? (tamanio-leido) : disponible_stick;
 
@@ -515,7 +562,7 @@ bool escribir_dato(uint32_t dir_fisica, uint32_t tamanio, void* contenido){
             return false;
         }
 
-		uint32_t disponible_stick = (stick->offset_base + stick->tamanio) - dir_fisica;
+		uint32_t disponible_stick = (stick->offset_base + stick->tamanio) - (dir_fisica + escrito);
 
 		uint32_t escribir = (tamanio-escrito) < disponible_stick ? (tamanio-escrito) : disponible_stick;
 

@@ -11,6 +11,7 @@ bool mismo_seg(void* elemento);
 t_memory_stick* buscar_stick(uint32_t dir_fisica);
 uint32_t tamanioMemoriaLibre();
 t_hueco_libre* seleccionar_hueco(uint32_t tamanio);
+bool traducir_direccion_km(int pid, uint32_t dir_logica, uint32_t tamanio, uint32_t* dir_fisica);
 bool leer_dato(uint32_t dir_fisica, uint32_t tamanio, void* contenido);
 bool escribir_dato(uint32_t dir_fisica, uint32_t tamanio, void* contenido);
 bool comparar_por_base(void* segmento1, void* segmento2);

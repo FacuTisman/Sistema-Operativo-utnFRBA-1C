@@ -39,18 +39,18 @@ void* atender_cpu(void* cpu_a_atender) {
 
             case SYSCALL_IO_STDIN: {
                 t_list* datos = recibir_paquete(cpu->socket_cpu);
-                uint32_t* dir_fis = list_get(datos, 0); 
+                uint32_t* dir_log = list_get(datos, 0);
                 uint32_t* tamanio    = list_get(datos, 1);
-                
-                uint32_t dir_fisica = *dir_fis;
+
+                uint32_t dir_logica = *dir_log;
                 uint32_t tam= *tamanio;
-                list_destroy_and_destroy_elements(datos,free); 
+                list_destroy_and_destroy_elements(datos,free);
 
                 log_info(scheduler_logger, "## (%d) - Solicitó syscall: STDIN", proceso->pid);
 
                 desalojar_cpu(cpu);
 
-                manejar_io(proceso, "STDIN", dir_fisica, tam);
+                manejar_io(proceso, "STDIN", dir_logica, tam);
 
                 
             
@@ -59,17 +59,17 @@ void* atender_cpu(void* cpu_a_atender) {
 
             case SYSCALL_IO_STDOUT: {
                 t_list* datos = recibir_paquete(cpu->socket_cpu);
-                uint32_t* dir_fis = list_get(datos, 0); 
+                uint32_t* dir_log = list_get(datos, 0);
                 uint32_t* tamanio    = list_get(datos, 1);
 
-                uint32_t dir_fisica = *dir_fis;
+                uint32_t dir_logica = *dir_log;
                 int tam = *tamanio;
-                list_destroy_and_destroy_elements(datos,free); 
+                list_destroy_and_destroy_elements(datos,free);
 
                 log_info(scheduler_logger, "## (%d) - Solicitó syscall: STDOUT", proceso->pid);
                 desalojar_cpu(cpu);
 
-                manejar_io(proceso, "STDOUT",dir_fisica, tam);
+                manejar_io(proceso, "STDOUT",dir_logica, tam);
                 
                 break;
             }

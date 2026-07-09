@@ -57,27 +57,29 @@ void procesar_sleep(t_args_io* peticion, int socket_io) {
 
 void procesar_stdin(t_args_io* peticion, int socket_io) {
     int pid = peticion->proceso->pid;
-    uint32_t dir_fisica = peticion->arg1;
+    uint32_t dir_logica = peticion->arg1;
     uint32_t tamanio = peticion->arg2;
 
-    t_paquete* req_io = crear_paquete(IO_REQUEST); 
+    t_paquete* req_io = crear_paquete(IO_REQUEST);
     agregar_a_paquete(req_io, &pid, sizeof(int));
     agregar_a_paquete(req_io, &tamanio, sizeof(uint32_t));
     enviar_paquete(req_io, socket_io);
     eliminar_paquete(req_io);
 
-    int cod_op = recibir_operacion(socket_io); 
+    int cod_op = recibir_operacion(socket_io);
     if(cod_op != FIN_IO) {
         log_error(scheduler_logger, "Esperaba FIN_IO, llegó: %d", cod_op);
     }
     t_list* resp_io = recibir_paquete(socket_io);
-    void* texto_ingresado = list_get(resp_io, 0); 
+    void* texto_ingresado = list_get(resp_io, 0);
 
+    // Kernel Memory traduce la dir lógica a física al momento de escribir.
     t_paquete* req_mem = crear_paquete(ESCRIBIR_DATO);
-    
-    agregar_a_paquete(req_mem, &dir_fisica, sizeof(uint32_t));    
-    agregar_a_paquete(req_mem, texto_ingresado, tamanio);         
-    agregar_a_paquete(req_mem, &tamanio, sizeof(uint32_t));       
+
+    agregar_a_paquete(req_mem, &pid, sizeof(int));            // index 0
+    agregar_a_paquete(req_mem, &dir_logica, sizeof(uint32_t)); // index 1
+    agregar_a_paquete(req_mem, texto_ingresado, tamanio);     // index 2
+    agregar_a_paquete(req_mem, &tamanio, sizeof(uint32_t));    // index 3
     
     pthread_mutex_lock(&mutex_conexion_memory);
     enviar_paquete(req_mem, conexion_memory);
@@ -94,14 +96,14 @@ void procesar_stdin(t_args_io* peticion, int socket_io) {
 
 void procesar_stdout(t_args_io* peticion, int socket_io) {
     int pid = peticion->proceso->pid;
-    uint32_t dir_fisica = peticion->arg1;
+    uint32_t dir_logica = peticion->arg1;
     uint32_t tamanio = peticion->arg2;
 
-    // 1. Pedimos el string a Kernel Memory
+    // 1. Pedimos el string a Kernel Memory (traduce lógica->física al leer)
     t_paquete* req_mem = crear_paquete(LEER_DATO);
-    // Siguiendo el protocolo exacto de tu Kernel Memory:
-    agregar_a_paquete(req_mem, &dir_fisica, sizeof(uint32_t)); // index 0
-    agregar_a_paquete(req_mem, &tamanio, sizeof(uint32_t));    // index 1
+    agregar_a_paquete(req_mem, &pid, sizeof(int));            // index 0
+    agregar_a_paquete(req_mem, &dir_logica, sizeof(uint32_t)); // index 1
+    agregar_a_paquete(req_mem, &tamanio, sizeof(uint32_t));    // index 2
     
     pthread_mutex_lock(&mutex_conexion_memory);
 
