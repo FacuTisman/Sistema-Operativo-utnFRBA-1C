@@ -2,6 +2,7 @@
 #include "atender_cpu.h"
 #include "atender_scheduler.h"
 #include "atender_memory_stick.h"
+#include "atender_swap.h"
 
 int main(int argc, char* argv[]) {
 	
@@ -159,9 +160,25 @@ void *atender_cliente(void* socket){
 		pthread_detach(hilo_ms);*/
 		break;
 	}
-	case SWAP:
-		log_info(memory_logger,"Se conecto una SWAP");
+	case SWAP:{
+		//el swap envia un PAQUETE con [tamanio_total, block_size]
+		recibir_operacion(socket_cliente);
+		t_list* datos_swap = recibir_paquete(socket_cliente);
+		swap_tamanio_total = *(int*) list_get(datos_swap, 0);
+		swap_block_size = *(int*) list_get(datos_swap, 1);
+		list_destroy_and_destroy_elements(datos_swap, free);
+
+		log_info(memory_logger,"## Se conectó el módulo SWAP - Tamaño: %d - Bloque: %d", swap_tamanio_total, swap_block_size);
+
+		int* socket_para_swap = malloc(sizeof(int));
+		*socket_para_swap = socket_cliente;
+
+		pthread_t hilo_swap;
+		pthread_create(&hilo_swap,NULL,atender_swap,socket_para_swap);
+		pthread_detach(hilo_swap);
+
 		break;
+	}
 	case KERNEL_SCHEDULER:
 
 		log_info(memory_logger,"## Se conecto Kernel Scheduler - FD del socket:%d", socket_cliente );
