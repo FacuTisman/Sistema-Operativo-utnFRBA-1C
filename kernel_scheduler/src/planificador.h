@@ -63,6 +63,8 @@ void* planificador_largo_plazo();
 void* planificador_mediano_plazo();
 void* hilo_tiempo_en_blocked(void*);
 bool entra_en_memoria(t_pcb* proceso);
+void suspender_en_memoria(int pid);
+void desuspender_en_memoria(int pid);
 void recorrer_cola_por_prioridad();
 int cantidad_prioridades(t_queue* cola);
 void inicializar_planificadores(void);

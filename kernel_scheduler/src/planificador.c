@@ -412,6 +412,7 @@ void* hilo_tiempo_en_blocked(void* arg){
     
     if(debe_suspender) {
     cambiar_estado(proceso, SUSP_BLOCKED);
+    suspender_en_memoria(proceso->pid); //mueve los segmentos del proceso al SWAP
     }
     return NULL;
 }
@@ -463,6 +464,7 @@ void recorrer_cola_por_prioridad(){
     t_pcb* proceso = queue_pop(cola_ready_susp);
     
     if(proceso->prioridad_actual == prioridad && entra_en_memoria(proceso)){
+        desuspender_en_memoria(proceso->pid); //restaura los segmentos desde el SWAP a memoria
         cambiar_estado(proceso, READY);
         sem_post(&sem_hay_proceso_en_ready);
     } else{
@@ -506,6 +508,26 @@ bool entra_en_memoria(t_pcb* proceso){
     }
     return false;
 
+}
+
+void suspender_en_memoria(int pid){
+    t_paquete* paquete = crear_paquete(SUSPENDER_PROCESO);
+    agregar_a_paquete(paquete, &pid, sizeof(int));
+    pthread_mutex_lock(&mutex_conexion_memory);
+        enviar_paquete(paquete, conexion_memory);
+        sem_wait(&sem_respuesta_km);
+    pthread_mutex_unlock(&mutex_conexion_memory);
+    eliminar_paquete(paquete);
+}
+
+void desuspender_en_memoria(int pid){
+    t_paquete* paquete = crear_paquete(DESUSPENDER_PROCESO);
+    agregar_a_paquete(paquete, &pid, sizeof(int));
+    pthread_mutex_lock(&mutex_conexion_memory);
+        enviar_paquete(paquete, conexion_memory);
+        sem_wait(&sem_respuesta_km);
+    pthread_mutex_unlock(&mutex_conexion_memory);
+    eliminar_paquete(paquete);
 }
 
 void* manejar_quantum(void* arg) {

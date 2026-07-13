@@ -132,7 +132,18 @@ void* atender_memory(void* socket){
                 sem_post(&sem_se_aniadio_memoria); // despierta al PMP
                 break;
             }
-            case MEMORIA_DISPONIBLE:{             
+            case MEMORIA_DISPONIBLE:{
+                t_list* paquete = recibir_paquete(conexion_memory);
+                int* valor = list_get(paquete,0);
+                int resultado = *valor;
+                list_destroy_and_destroy_elements(paquete, free);
+                respuesta_km = resultado;
+                sem_post(&sem_respuesta_km);
+                break;
+            }
+
+            case RESPUESTA_SUSPENDER:
+            case RESPUESTA_DESUSPENDER:{
                 t_list* paquete = recibir_paquete(conexion_memory);
                 int* valor = list_get(paquete,0);
                 int resultado = *valor;

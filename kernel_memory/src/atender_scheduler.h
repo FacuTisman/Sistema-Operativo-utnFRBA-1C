@@ -17,6 +17,11 @@ bool escribir_dato(uint32_t dir_fisica, uint32_t tamanio, void* contenido);
 bool comparar_por_base(void* segmento1, void* segmento2);
 void compactar();
 void mover_segmento(t_segmento* segmento, uint32_t nueva_base, uint32_t tamanioMemoriaLibre);
+void ocupar_hueco(t_hueco_libre* hueco, uint32_t tamanio);
+void marcar_hueco_libre(uint32_t base, uint32_t tamanio);
+int suspender_proceso(int pid);
+int desuspender_proceso(int pid);
+bool proceso_entra_sin_compactar(int pid);
 
 #endif
 

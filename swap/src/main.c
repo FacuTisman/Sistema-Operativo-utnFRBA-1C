@@ -53,19 +53,22 @@ int main(int argc, char* argv[]) {
         switch (op_code)
         {
         case ESCRIBIR_BLOQUE:
-            void* contenido= list_get(datos,1);  
+            void* contenido= list_get(datos,1);
             fseek(archivo_swap, numero_bloque*tamanio_bloque,SEEK_SET);
             fwrite(contenido, 1, tamanio_bloque, archivo_swap);
+            fflush(archivo_swap);
+            log_info(logger_swap,"## Escritura del bloque: %d", numero_bloque);
             enviar_confirmacion(conexion_km, SWAP_ESCRITA);
             list_destroy_and_destroy_elements(datos, free);
             break;
 
         case LEER_BLOQUE:
             list_destroy_and_destroy_elements(datos,free);
-            
+
             void* buffer = malloc(tamanio_bloque);
             fseek(archivo_swap, numero_bloque*tamanio_bloque,SEEK_SET);
             fread(buffer,1,tamanio_bloque,archivo_swap);
+            log_info(logger_swap,"## Lectura del bloque: %d", numero_bloque);
             t_paquete* respuesta = crear_paquete(SWAP_LEIDA);
             agregar_a_paquete(respuesta, buffer,tamanio_bloque);
             enviar_paquete(respuesta,conexion_km);

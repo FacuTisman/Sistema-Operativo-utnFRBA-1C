@@ -168,14 +168,10 @@ void *atender_cliente(void* socket){
 		swap_block_size = *(int*) list_get(datos_swap, 1);
 		list_destroy_and_destroy_elements(datos_swap, free);
 
+		socket_swap = socket_cliente;
+		inicializar_bitmap_swap();
+
 		log_info(memory_logger,"## Se conectó el módulo SWAP - Tamaño: %d - Bloque: %d", swap_tamanio_total, swap_block_size);
-
-		int* socket_para_swap = malloc(sizeof(int));
-		*socket_para_swap = socket_cliente;
-
-		pthread_t hilo_swap;
-		pthread_create(&hilo_swap,NULL,atender_swap,socket_para_swap);
-		pthread_detach(hilo_swap);
 
 		break;
 	}

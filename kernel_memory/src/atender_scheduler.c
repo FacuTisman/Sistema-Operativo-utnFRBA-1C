@@ -1,4 +1,5 @@
 #include "atender_scheduler.h"
+#include "atender_swap.h"
 
 void* atender_scheduler(void* socket){
 	int socket_scheduler = *(int *) socket;
@@ -23,6 +24,7 @@ void* atender_scheduler(void* socket){
 			    nuevo_proceso->pid = *pid;
 			    nuevo_proceso->path_instrucciones = path_completo;
 			    nuevo_proceso->contexto = crear_contexto_vacio(*pid);
+			    nuevo_proceso->segmentos_suspendidos = list_create();
 				
 			    pthread_mutex_lock(&mutex_procesos);
 			    	list_add(lista_procesos,nuevo_proceso);
@@ -174,12 +176,36 @@ void* atender_scheduler(void* socket){
 				int valor_pid = *pid;
 				list_destroy_and_destroy_elements(datos, free);
 
-				// Verificar si los segmentos del proceso caben en memoria disponible
-				// sin disparar compactación. Por ahora podés devolver 1 si hay espacio.
-				//int cabe = (tamanioMemoriaLibre() > 0) ? 1 : 0;
-				int cabe = 1;
+				// ¿Entran todos los segmentos suspendidos del proceso sin compactar?
+				int cabe = proceso_entra_sin_compactar(valor_pid) ? 1 : 0;
 				t_paquete* respuesta = crear_paquete(MEMORIA_DISPONIBLE);
 				agregar_a_paquete(respuesta, &cabe, sizeof(int));
+				enviar_paquete(respuesta, socket_scheduler);
+				eliminar_paquete(respuesta);
+				break;
+			}
+			case SUSPENDER_PROCESO: {
+				t_list* datos = recibir_paquete(socket_scheduler);
+				int pid = *(int*) list_get(datos, 0);
+				list_destroy_and_destroy_elements(datos, free);
+
+				int res = suspender_proceso(pid);
+
+				t_paquete* respuesta = crear_paquete(RESPUESTA_SUSPENDER);
+				agregar_a_paquete(respuesta, &res, sizeof(int));
+				enviar_paquete(respuesta, socket_scheduler);
+				eliminar_paquete(respuesta);
+				break;
+			}
+			case DESUSPENDER_PROCESO: {
+				t_list* datos = recibir_paquete(socket_scheduler);
+				int pid = *(int*) list_get(datos, 0);
+				list_destroy_and_destroy_elements(datos, free);
+
+				int res = desuspender_proceso(pid);
+
+				t_paquete* respuesta = crear_paquete(RESPUESTA_DESUSPENDER);
+				agregar_a_paquete(respuesta, &res, sizeof(int));
 				enviar_paquete(respuesta, socket_scheduler);
 				eliminar_paquete(respuesta);
 				break;
@@ -252,21 +278,8 @@ int crear_segmento(int pid, int id_segmento, uint32_t tamanio,int socket_schedul
 	//Es posible que tenga que modificar el limite o tamanio si 
 	//no se logra entender bien donde se guardan las cosas
 
-	//eliminar hueco disponible de la lista de huecos libres
-	//Es cuando el tamaño del hueco libre es ocupado por todo el tamaño del segmento
-	if(huecoLibre->tamanio == tamanio){
-		
-		bool ese_hueco(void* elemento ){
-			return elemento == huecoLibre;
-		}
-
-		list_remove_and_destroy_by_condition(lista_huecos_libres,ese_hueco,free);
-	}else {
-		//el hueco es mas grande, se achica el hueco
-
-		huecoLibre->base +=tamanio;
-		huecoLibre->tamanio -=tamanio;
-	}
+	//ocupar el hueco elegido (lo achica o lo elimina si queda vacío)
+	ocupar_hueco(huecoLibre, tamanio);
 
 	t_proceso* proceso = buscar_proceso(pid);
 
@@ -314,71 +327,67 @@ void eliminar_segmento(int pid, int id_segmento){
 
 	t_segmento* seg = list_remove_by_condition(proceso->contexto->tabla_segmentos, mismo_seg);
 
+	//marca el espacio del segmento como hueco libre (fusionando con adyacentes)
+	marcar_hueco_libre(seg->base, seg->limite - seg->base);
+
+	free(seg);
+
+}
+
+/* Ocupa 'tamanio' bytes del hueco: lo achica, o lo elimina de la lista si el
+   segmento lo llena por completo. */
+void ocupar_hueco(t_hueco_libre* hueco, uint32_t tamanio){
+	if(hueco->tamanio == tamanio){
+		bool ese_hueco(void* elemento){
+			return elemento == hueco;
+		}
+		list_remove_and_destroy_by_condition(lista_huecos_libres, ese_hueco, free);
+	}else{
+		hueco->base += tamanio;
+		hueco->tamanio -= tamanio;
+	}
+}
+
+/* Marca [base, base+tamanio) como hueco libre, fusionando con los huecos
+   adyacentes (izquierda y/o derecha) si los hubiera. */
+void marcar_hueco_libre(uint32_t base, uint32_t tamanio){
 	t_hueco_libre* hueco_libre = malloc(sizeof(t_hueco_libre));
-	hueco_libre->base = seg->base;
-	hueco_libre->tamanio = seg->limite - seg->base;
-	//Tengo que ver bien como reacciona esto de limite y tamanio
+	hueco_libre->base = base;
+	hueco_libre->tamanio = tamanio;
 
-	t_hueco_libre* hueco_izq= NULL;
-
-	for(int i=0; i<list_size(lista_huecos_libres);i++){
-		t_hueco_libre* hueco= list_get(lista_huecos_libres,i);
-
+	t_hueco_libre* hueco_izq = NULL;
+	for(int i=0; i<list_size(lista_huecos_libres); i++){
+		t_hueco_libre* hueco = list_get(lista_huecos_libres, i);
 		if(hueco->base + hueco->tamanio == hueco_libre->base){
 			hueco_izq = hueco;
 			break;
 		}
-
 	}
 
-	t_hueco_libre* hueco_der= NULL;
-	for(int i=0; i<list_size(lista_huecos_libres);i++){
-		t_hueco_libre* hueco =list_get(lista_huecos_libres,i);
-
+	t_hueco_libre* hueco_der = NULL;
+	for(int i=0; i<list_size(lista_huecos_libres); i++){
+		t_hueco_libre* hueco = list_get(lista_huecos_libres, i);
 		if(hueco_libre->base + hueco_libre->tamanio == hueco->base){
 			hueco_der = hueco;
 			break;
 		}
 	}
 
-
-	//fusionar
-	if(hueco_izq != NULL && hueco_der!= NULL){
-		
+	if(hueco_izq != NULL && hueco_der != NULL){
 		hueco_izq->tamanio += (hueco_libre->tamanio + hueco_der->tamanio);
-		
-		bool mismo_der(void* elemento){
-			return elemento == hueco_der; 
-		}
-
-		
-		list_remove_and_destroy_by_condition(lista_huecos_libres,mismo_der,free);
-
+		bool mismo_der(void* elemento){ return elemento == hueco_der; }
+		list_remove_and_destroy_by_condition(lista_huecos_libres, mismo_der, free);
 		free(hueco_libre);
-
-	}else if (hueco_izq != NULL){
+	}else if(hueco_izq != NULL){
 		hueco_izq->tamanio += hueco_libre->tamanio;
 		free(hueco_libre);
-
-	} else if(hueco_der != NULL){
-
-		hueco_libre->tamanio += hueco_der->tamanio;
-
-		bool mismo_der(void* elemento){
-			return elemento == hueco_der; //no se si lo tomara
-			//capaz tenga que transformarlo a la estructura esa
-		}
-
-		list_remove_and_destroy_by_condition(lista_huecos_libres, mismo_der,free);
-
-		list_add(lista_huecos_libres,hueco_libre);
-
+	}else if(hueco_der != NULL){
+		hueco_der->base = hueco_libre->base;
+		hueco_der->tamanio += hueco_libre->tamanio;
+		free(hueco_libre);
 	}else{
 		list_add(lista_huecos_libres, hueco_libre);
 	}
-
-	free(seg);
-
 }
 
 t_memory_stick* buscar_stick(uint32_t dir_fisica){
@@ -679,4 +688,169 @@ void mover_segmento(t_segmento* segmento, uint32_t nueva_base, uint32_t tamanio_
 
 	free(contenido);
 
+}
+
+/* cantidad de bloques de SWAP necesarios para 'tamanio' bytes */
+static int bloques_para(uint32_t tamanio){
+	return (tamanio + swap_block_size - 1) / swap_block_size;
+}
+
+/* Suspensión: mueve todos los segmentos del proceso desde los Memory Sticks a
+   bloques del SWAP (de a 1 segmento, liberando la memoria tras copiar cada uno).
+   Los bloques se asignan por segmento (exclusivos). Devuelve 1 ok, 0 error. */
+int suspender_proceso(int pid){
+	pthread_mutex_lock(&mutex_procesos);
+
+	t_proceso* proceso = buscar_proceso(pid);
+	if(proceso == NULL){
+		pthread_mutex_unlock(&mutex_procesos);
+		log_error(memory_logger, "Suspensión: PID %d inexistente", pid);
+		return 0;
+	}
+
+	t_list* tabla = proceso->contexto->tabla_segmentos;
+
+	while(!list_is_empty(tabla)){
+		t_segmento* seg = list_get(tabla, 0);
+		uint32_t tamanio = seg->limite - seg->base;
+		int n = bloques_para(tamanio);
+
+		int* bloques = asignar_bloques_swap(n);
+		if(bloques == NULL){
+			pthread_mutex_unlock(&mutex_procesos);
+			log_error(memory_logger, "Suspensión PID %d: SWAP sin bloques libres", pid);
+			return 0;
+		}
+
+		//leo el contenido del segmento desde los Memory Sticks (padding a cero)
+		void* buffer = calloc(n, swap_block_size);
+		leer_dato(seg->base, tamanio, buffer);
+
+		//escribo bloque a bloque en el SWAP
+		for(int i = 0; i < n; i++){
+			escribir_bloque_swap(bloques[i], (char*)buffer + i * swap_block_size);
+		}
+		free(buffer);
+
+		//registro dónde quedó el segmento
+		t_segmento_swap* seg_swap = malloc(sizeof(t_segmento_swap));
+		seg_swap->id_segmento = seg->id_segmento;
+		seg_swap->tamanio = tamanio;
+		seg_swap->bloques = bloques;
+		seg_swap->cant_bloques = n;
+		list_add(proceso->segmentos_suspendidos, seg_swap);
+
+		//libero la memoria del segmento y lo saco de la tabla
+		marcar_hueco_libre(seg->base, tamanio);
+		list_remove(tabla, 0);
+		free(seg);
+	}
+
+	pthread_mutex_unlock(&mutex_procesos);
+	log_info(memory_logger, "## PID: %d - Proceso Suspendido", pid);
+	return 1;
+}
+
+/* Des-suspensión: restaura los segmentos del proceso desde el SWAP a la memoria
+   principal usando el algoritmo de huecos, regenerando la tabla de segmentos.
+   Devuelve 1 ok, 0 si algún segmento no entra (no debería: el scheduler valida
+   antes con MEMORIA_DISPONIBLE). */
+int desuspender_proceso(int pid){
+	pthread_mutex_lock(&mutex_procesos);
+
+	t_proceso* proceso = buscar_proceso(pid);
+	if(proceso == NULL){
+		pthread_mutex_unlock(&mutex_procesos);
+		log_error(memory_logger, "Des-suspensión: PID %d inexistente", pid);
+		return 0;
+	}
+
+	t_list* suspendidos = proceso->segmentos_suspendidos;
+
+	while(!list_is_empty(suspendidos)){
+		t_segmento_swap* seg_swap = list_get(suspendidos, 0);
+		uint32_t tamanio = seg_swap->tamanio;
+
+		t_hueco_libre* hueco = seleccionar_hueco(tamanio);
+		if(hueco == NULL){
+			pthread_mutex_unlock(&mutex_procesos);
+			log_error(memory_logger, "Des-suspensión PID %d: sin hueco para segmento %d", pid, seg_swap->id_segmento);
+			return 0;
+		}
+
+		uint32_t nueva_base = hueco->base;
+		ocupar_hueco(hueco, tamanio);
+
+		//leo los bloques del SWAP y escribo el contenido en los Memory Sticks
+		void* buffer = calloc(seg_swap->cant_bloques, swap_block_size);
+		for(int i = 0; i < seg_swap->cant_bloques; i++){
+			void* bloque = leer_bloque_swap(seg_swap->bloques[i]);
+			memcpy((char*)buffer + i * swap_block_size, bloque, swap_block_size);
+			free(bloque);
+		}
+		escribir_dato(nueva_base, tamanio, buffer);
+		free(buffer);
+
+		//regenero la entrada en la tabla de segmentos
+		t_segmento* seg = malloc(sizeof(t_segmento));
+		seg->id_segmento = seg_swap->id_segmento;
+		seg->base = nueva_base;
+		seg->limite = nueva_base + tamanio;
+		list_add(proceso->contexto->tabla_segmentos, seg);
+
+		//libero los bloques de SWAP y la estructura de suspensión
+		liberar_bloques_swap(seg_swap->bloques, seg_swap->cant_bloques);
+		free(seg_swap->bloques);
+		list_remove(suspendidos, 0);
+		free(seg_swap);
+	}
+
+	pthread_mutex_unlock(&mutex_procesos);
+	log_info(memory_logger, "## PID: %d - Proceso Des-suspendido", pid);
+	return 1;
+}
+
+/* Simula ubicar todos los segmentos suspendidos del proceso en copias de los
+   huecos actuales usando el algoritmo (BEST/WORST). Devuelve true si todos
+   entran sin necesidad de compactar. */
+bool proceso_entra_sin_compactar(int pid){
+	t_proceso* proceso = buscar_proceso(pid);
+	if(proceso == NULL) return false;
+
+	//copio la lista de huecos para no mutar la real
+	t_list* copia_huecos = list_create();
+	for(int i = 0; i < list_size(lista_huecos_libres); i++){
+		t_hueco_libre* h = list_get(lista_huecos_libres, i);
+		t_hueco_libre* c = malloc(sizeof(t_hueco_libre));
+		c->base = h->base;
+		c->tamanio = h->tamanio;
+		c->id_stick = h->id_stick;
+		list_add(copia_huecos, c);
+	}
+
+	bool es_best = strcmp(ALLOCATION_STRATEGY, "BEST") == 0;
+	bool entra = true;
+
+	for(int i = 0; i < list_size(proceso->segmentos_suspendidos); i++){
+		t_segmento_swap* seg = list_get(proceso->segmentos_suspendidos, i);
+
+		//busco hueco candidato en la copia (mismo criterio que seleccionar_hueco)
+		t_hueco_libre* elegido = NULL;
+		for(int j = 0; j < list_size(copia_huecos); j++){
+			t_hueco_libre* h = list_get(copia_huecos, j);
+			if(h->tamanio < seg->tamanio) continue;
+			if(elegido == NULL){ elegido = h; continue; }
+			if(es_best && h->tamanio < elegido->tamanio) elegido = h;
+			if(!es_best && h->tamanio > elegido->tamanio) elegido = h;
+		}
+
+		if(elegido == NULL){ entra = false; break; }
+
+		//ocupo el hueco en la copia
+		elegido->tamanio -= seg->tamanio;
+		elegido->base += seg->tamanio;
+	}
+
+	list_destroy_and_destroy_elements(copia_huecos, free);
+	return entra;
 }

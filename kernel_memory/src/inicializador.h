@@ -16,9 +16,17 @@ extern t_list* lista_procesos;
 extern pthread_mutex_t  mutex_procesos;
 
 typedef struct{
+    int id_segmento;
+    uint32_t tamanio;
+    int* bloques;      // nº de bloques de SWAP asignados a este segmento
+    int cant_bloques;
+} t_segmento_swap;
+
+typedef struct{
     int pid;
     char* path_instrucciones;
     t_contextoEjecucion* contexto;
+    t_list* segmentos_suspendidos; // lista de t_segmento_swap* (vacía si no está suspendido)
 } t_proceso;
 
 
