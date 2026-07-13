@@ -29,9 +29,11 @@ void* hilo_atender_io(void* arg) {
         // El Despertar es común a todos
         t_pcb* proceso = peticion->proceso;
         if (proceso->estado == SUSP_BLOCKED) {
+            log_info(scheduler_logger, "## (%d) finalizó IO y pasa a SUSP. READY", proceso->pid);
             pasar_a_ready_suspend(proceso);
             sem_post(&sem_se_aniadio_memoria);
         } else {
+            log_info(scheduler_logger, "## (%d) finalizó IO y pasa a READY", proceso->pid);
             cambiar_estado(proceso, READY);
             sem_post(&sem_hay_proceso_en_ready);
         }

@@ -176,7 +176,6 @@ int recalcular_prioridad(t_pcb* proceso){
     pthread_mutex_lock(&mutex_lista_mutex);
     for (int i = 0; i < list_size(lista_mutex); i++) {
         t_mutex_simulado* mutex = list_get(lista_mutex, i);
-        t_pcb*  proceso = mutex->proceso_dueño;
         if (mutex->proceso_dueño != proceso) continue;
 
         int cant = queue_size(mutex->cola_espera);
@@ -244,6 +243,10 @@ void inicializar_planificadores(void){
     }
 
     else if(strcmp(algoritmo_actual,"CMN")==0){
+        // Las subcolas de CMN pueden ser RR, y manejar_quantum usa quantum_ms.
+        if(config_has_property(scheduler_config, "RR_QUANTUM")){
+            quantum_ms = config_get_int_value(scheduler_config,"RR_QUANTUM");
+        }
         flag_desalojo=config_get_string_value(scheduler_config,"QUEUE_PREEMPTION");
         algoritmos_colas=config_get_array_value(scheduler_config,"QUEUES_ALGORITHMS");
         cantidad_colas = calcular_numero_colas(algoritmos_colas);
@@ -480,8 +483,8 @@ int cantidad_prioridades(t_queue* cola){
     int cantidad = queue_size(cola);
     for (int i = 0; i < cantidad; i++) {
         t_pcb* p = list_get(cola->elements, i);
-        if (p->prioridad > max) {
-            max = p->prioridad;
+        if (p->prioridad_actual > max) {
+            max = p->prioridad_actual;
         }
     }
     return max;
@@ -696,7 +699,33 @@ void cambiar_estado(t_pcb *proceso, t_estado nuevo_estado)
         }
     }
 
-    log_info(scheduler_logger, " (%d) pasa de estado %s a estado %s", proceso->pid, nombre_estado(estado_anterior), nombre_estado(nuevo_estado)); // pasar el enum a string
+    log_info(scheduler_logger, "## (%d) Pasa del estado %s al estado %s", proceso->pid, nombre_estado(estado_anterior), nombre_estado(nuevo_estado));
+}
+
+/* RUNNING -> READY para el caso de desalojo por compactación. A diferencia de
+   cambiar_estado, los procesos desalojados por compactación se colocan,
+   excepcionalmente, al PRINCIPIO de la cola de READY (consigna: Desalojo por
+   compactación). Contempla FIFO/RR (cola_ready) y CMN (array_cmn). */
+void desalojar_a_ready_frente(t_pcb* proceso){
+    t_estado estado_anterior = proceso->estado;
+    proceso->estado = READY;
+
+    pthread_mutex_lock(&mutex_running);
+        remover_proceso(proceso, lista_running);
+    pthread_mutex_unlock(&mutex_running);
+
+    if(strcmp(algoritmo_actual, "CMN") == 0){
+        pthread_mutex_lock(&array_mutex_cmn[proceso->prioridad_actual]);
+            list_add_in_index(array_cmn[proceso->prioridad_actual]->elements, 0, proceso);
+        pthread_mutex_unlock(&array_mutex_cmn[proceso->prioridad_actual]);
+    } else {
+        pthread_mutex_lock(&mutex_ready);
+            list_add_in_index(cola_ready->elements, 0, proceso);
+        pthread_mutex_unlock(&mutex_ready);
+    }
+
+    log_info(scheduler_logger, "## (%d) Pasa del estado %s al estado %s",
+        proceso->pid, nombre_estado(estado_anterior), nombre_estado(READY));
 }
 
 
@@ -718,11 +747,13 @@ void intentar_desalojar_proceso(t_pcb* proceso_nuevo){
         return;
     }
 
-    if(proceso_nuevo->prioridad < proceso_corriendo->prioridad){
+    if(proceso_nuevo->prioridad_actual < proceso_corriendo->prioridad_actual){
+        // Guardamos quién dispara el desalojo para completar el log cuando la CPU responda.
+        cpu_victima->pid_desalojante = proceso_nuevo->pid;
+        cpu_victima->prioridad_desalojante = proceso_nuevo->prioridad_actual;
+
         op_code interrupcion = DESALOJO_PRIORIDAD;
         send(cpu_victima->socket_cpu, &interrupcion, sizeof(int), 0);
-        
-
     }
 
     list_destroy(cpus_ocupadas);
@@ -738,8 +769,8 @@ t_cpu* buscar_cpu_menos_prioritaria(t_list* cpus_ocupadas) {
         t_pcb* proc = buscar_proceso_por_pid(cpu->pid_ejecutandose);
         if (proc == NULL) continue;
 
-        if (proc->prioridad > min_prio) { 
-            min_prio   = proc->prioridad;
+        if (proc->prioridad_actual > min_prio) {
+            min_prio   = proc->prioridad_actual;
             cpu_victima = cpu;
         }
     }
@@ -823,8 +854,8 @@ t_cpu* obtener_cpu_libre(){
 }
 
 void manejar_io(t_pcb* proceso, char* tipo_io, uint32_t arg1, uint32_t arg2) {
+    // El log "Solicitó syscall" ya lo emite el case de atender_cpu antes de llamar acá.
     cambiar_estado(proceso, BLOCKED);
-    log_info(scheduler_logger, "## (%d) - Solicitó syscall: %s", proceso->pid, tipo_io);
 
     // 1. Buscar si existe el mostrador de este tipo
     bool mismo_tipo(void* elemento) {

@@ -57,6 +57,7 @@ void* planificador_corto_plazo();
 t_pcb* seleccionar_proceso(char* algoritmo);
 t_cpu* obtener_cpu_libre(void);
 void cambiar_estado(t_pcb*, t_estado);
+void desalojar_a_ready_frente(t_pcb* proceso);
 t_queue* obtener_cola_destino(t_estado);
 char* nombre_estado(t_estado);
 void* planificador_largo_plazo();

@@ -224,7 +224,8 @@ void* atender_cpu(void* cpu_a_atender) {
                 list_destroy_and_destroy_elements(datos, free);
                 desalojar_cpu(cpu);
 
-                cambiar_estado(proceso, READY);
+                // Excepcionalmente, los desalojados por compactación van al principio de READY.
+                desalojar_a_ready_frente(proceso);
 
                 sem_post(&sem_hay_proceso_en_ready);
                 sem_post(&respuesta_compactacion_cpu);
@@ -264,8 +265,8 @@ void* atender_cpu(void* cpu_a_atender) {
                     }
 
                 log_info(scheduler_logger,
-                "## (%d) Prioridad: %d - Desalojado por cola más prioritaria",
-                proceso->pid, proceso->prioridad);
+                "## (%d) Prioridad: %d - Desalojado por cola más prioritaria por el proceso %d con prioridad %d",
+                proceso->pid, proceso->prioridad_actual, cpu->pid_desalojante, cpu->prioridad_desalojante);
 
                 desalojar_cpu(cpu);
                 cambiar_estado(proceso, READY);

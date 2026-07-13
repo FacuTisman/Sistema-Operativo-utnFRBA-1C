@@ -40,6 +40,8 @@ typedef struct
     int pid_ejecutandose; // -1 no se ejecuta nada
     int estado_ocupacion; // 1 ocupada, 0 desocupada
     int id_rafaga; //SI ES RR, VEMOS EL ID DE LA RAFAGA PARA SABER SI HAY QUE BLOQUEARLO POR FIN DE QUANTUM O NO
+    int pid_desalojante; //PID del proceso que dispara el desalojo por cola más prioritaria
+    int prioridad_desalojante; //prioridad (actual) de ese proceso, para el log de desalojo
 }t_cpu;
 
 void *atender_cliente(void* socket);
