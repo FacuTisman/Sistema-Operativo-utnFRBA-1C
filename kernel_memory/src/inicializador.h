@@ -36,6 +36,17 @@ typedef struct {
     int id_stick;
 } t_hueco_libre;
 
+// Wrapper local del Kernel Memory sobre t_memory_stick. Suma las primitivas de
+// sincronización para replicar el patrón del scheduler: el hilo atender_memory_stick
+// es el único lector del socket y entrega la respuesta al requester vía semáforo.
+typedef struct {
+    t_memory_stick* info;      // id, socket, tamanio, offset_base, ip, puerto
+    pthread_mutex_t mutex;     // serializa cada round-trip request->response de este stick
+    sem_t sem_respuesta;       // el requester espera acá; el hilo lector lo postea
+    t_list* respuesta;         // paquete de MEMORIA_LEIDA; NULL en escritura
+    bool conectado;            // false tras desconexión, para que el requester falle
+} t_stick_km;
+
 extern t_list* lista_memory_stick;
 extern t_list* lista_huecos_libres; 
 extern t_list* lista_cpus;

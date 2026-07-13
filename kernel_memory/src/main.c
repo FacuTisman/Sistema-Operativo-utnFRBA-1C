@@ -66,42 +66,50 @@ void *atender_cliente(void* socket){
 
 		break;
 	case MEMORY_STICK:{
-		t_memory_stick* stick = malloc(sizeof(t_memory_stick));
-		
-		uint32_t tamanio;	
-			
+		t_memory_stick* info = malloc(sizeof(t_memory_stick));
+
+		uint32_t tamanio;
+
 		// Recibir puerto
 		int puerto_len;
 		recv(socket_cliente, &puerto_len, sizeof(int), MSG_WAITALL);
-		stick->puerto = malloc(puerto_len);
-		recv(socket_cliente, stick->puerto, puerto_len, MSG_WAITALL);
+		info->puerto = malloc(puerto_len);
+		recv(socket_cliente, info->puerto, puerto_len, MSG_WAITALL);
 
 		// Recibir IP
 		int ip_len;
 		recv(socket_cliente, &ip_len, sizeof(int), MSG_WAITALL);
-		stick->ip = malloc(ip_len);
+		info->ip = malloc(ip_len);
 
-		recv(socket_cliente, stick->ip, ip_len, MSG_WAITALL);
+		recv(socket_cliente, info->ip, ip_len, MSG_WAITALL);
 
 		//recibe tamanio
 		recv(socket_cliente, &tamanio, sizeof(uint32_t), MSG_WAITALL);
-	
+
 		//tamanioMax +=tamanio;
-		
+
 		uint32_t offset =0;
 		if(list_size(lista_memory_stick) >0){
-			t_memory_stick* ultimo = list_get(lista_memory_stick,list_size(lista_memory_stick)-1);
+			t_stick_km* ultimo = list_get(lista_memory_stick,list_size(lista_memory_stick)-1);
 
-			offset= ultimo->offset_base+ultimo->tamanio;
+			offset= ultimo->info->offset_base+ultimo->info->tamanio;
 		}
 
-		
-		stick->id = list_size(lista_memory_stick);
-		stick->socket = socket_cliente;
-		stick->offset_base = offset;
-		stick->tamanio = tamanio; 
-	
-		
+
+		info->id = list_size(lista_memory_stick);
+		info->socket = socket_cliente;
+		info->offset_base = offset;
+		info->tamanio = tamanio;
+
+		// Wrapper local del KM con las primitivas de sincronización
+		t_stick_km* stick = malloc(sizeof(t_stick_km));
+		stick->info = info;
+		pthread_mutex_init(&stick->mutex, NULL);
+		sem_init(&stick->sem_respuesta, 0, 0);
+		stick->respuesta = NULL;
+		stick->conectado = true;
+
+
 		t_paquete* paquete_offset = crear_paquete(OFFSET_MEMORY_STICK);
 		agregar_a_paquete(paquete_offset,&offset,sizeof(uint32_t));
 		enviar_paquete(paquete_offset,socket_cliente);
@@ -144,20 +152,23 @@ void *atender_cliente(void* socket){
 		pthread_mutex_lock(&mutex_lista_cpus);
 		
 			for(int i = 0; i < list_size(lista_cpus); i++) {
-				
-				t_cpu_km* cpu_conectada = list_get(lista_cpus, i); 
-				enviar_info_memory_stick(stick, cpu_conectada->socket_cpu);
+
+				t_cpu_km* cpu_conectada = list_get(lista_cpus, i);
+				enviar_info_memory_stick(stick->info, cpu_conectada->socket_cpu);
 			}
 
 		pthread_mutex_unlock(&mutex_lista_cpus);
-		
-		t_paquete* notificar_scheduler = crear_paquete(AGREGO_MEMORIA);
-		enviar_paquete(notificar_scheduler,socket_scheduler_global);
-		eliminar_paquete(notificar_scheduler);
-/*
+
+		if(socket_scheduler_global != -1){
+			t_paquete* notificar_scheduler = crear_paquete(AGREGO_MEMORIA);
+			enviar_paquete(notificar_scheduler,socket_scheduler_global);
+			eliminar_paquete(notificar_scheduler);
+		}
+
+		// Hilo lector dedicado: único lector de este socket (patrón atender_memory)
 		pthread_t hilo_ms;
 		pthread_create(&hilo_ms, NULL, atender_memory_stick, stick);
-		pthread_detach(hilo_ms);*/
+		pthread_detach(hilo_ms);
 		break;
 	}
 	case SWAP:{

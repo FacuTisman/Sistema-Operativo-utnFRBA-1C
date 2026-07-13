@@ -1,5 +1,6 @@
 #include "atender_scheduler.h"
 #include "atender_swap.h"
+#include "atender_cpu.h"
 
 void* atender_scheduler(void* socket){
 	int socket_scheduler = *(int *) socket;
@@ -390,17 +391,20 @@ void marcar_hueco_libre(uint32_t base, uint32_t tamanio){
 	}
 }
 
-t_memory_stick* buscar_stick(uint32_t dir_fisica){
+t_stick_km* buscar_stick(uint32_t dir_fisica){
 
+	pthread_mutex_lock(&mutex_lista_ms);
 	for(int i=0; i<list_size(lista_memory_stick);i++){
-	
-		t_memory_stick* stick=list_get(lista_memory_stick,i);
 
-		if(dir_fisica>= stick->offset_base && dir_fisica < stick->offset_base + stick->tamanio){
+		t_stick_km* stick=list_get(lista_memory_stick,i);
+
+		if(dir_fisica>= stick->info->offset_base && dir_fisica < stick->info->offset_base + stick->info->tamanio){
+			pthread_mutex_unlock(&mutex_lista_ms);
 			return stick;
 		}
 
 	}
+	pthread_mutex_unlock(&mutex_lista_ms);
 
 	return NULL;
 
@@ -510,34 +514,41 @@ bool leer_dato(uint32_t dir_fisica, uint32_t tamanio, void* contenido){
 
 	while(leido < tamanio){
 
-		t_memory_stick* stick =buscar_stick(dir_fisica + leido);
+		t_stick_km* stick =buscar_stick(dir_fisica + leido);
 
 		if (stick == NULL){
 			return false;
 		}
 
-		uint32_t disponible_stick = (stick->offset_base + stick->tamanio) - (dir_fisica + leido);
+		uint32_t disponible_stick = (stick->info->offset_base + stick->info->tamanio) - (dir_fisica + leido);
 
 		uint32_t leer = (tamanio-leido) < disponible_stick ? (tamanio-leido) : disponible_stick;
 
-		//llevar eso a memory stick
+		// round-trip serializado por stick: envío el pedido y espero a que el hilo
+		// lector (atender_memory_stick) reciba la respuesta y me despierte.
+		pthread_mutex_lock(&stick->mutex);
+
 		t_paquete* paquete = crear_paquete(KERNEL_LEER_MEMORIA);
 		uint32_t dir_mandar = dir_fisica + leido;
 		agregar_a_paquete(paquete, &dir_mandar, sizeof(uint32_t));
 		agregar_a_paquete(paquete,&leer, sizeof(uint32_t));
-		enviar_paquete(paquete, stick->socket); //luego veo esto, esta bien el socket o puerto ?
+		enviar_paquete(paquete, stick->info->socket);
 		eliminar_paquete(paquete);
-		
-		//aca viene stick
-		int op_code = recibir_operacion(stick->socket);
-        if(op_code != MEMORIA_LEIDA) {
-            log_error(memory_logger, "Se esperaba MEMORIA_LEIDA, llegó: %d", op_code);
-        }
-		t_list* respuesta = recibir_paquete(stick->socket);
-		void* byte_leidos = list_get(respuesta,0);
+
+		sem_wait(&stick->sem_respuesta);
+
+		if(!stick->conectado){
+			pthread_mutex_unlock(&stick->mutex);
+			return false;
+		}
+
+		void* byte_leidos = list_get(stick->respuesta,0);
 		memcpy((char*)contenido + leido, byte_leidos,leer);
-		//memcpy (destino, origne, cantidad de bytes);
-		list_destroy_and_destroy_elements(respuesta,free);
+		//memcpy (destino, origen, cantidad de bytes);
+		list_destroy_and_destroy_elements(stick->respuesta,free);
+		stick->respuesta = NULL;
+
+		pthread_mutex_unlock(&stick->mutex);
 
 		leido += leer;
 
@@ -565,17 +576,19 @@ bool escribir_dato(uint32_t dir_fisica, uint32_t tamanio, void* contenido){
 
 	while(escrito < tamanio){
 
-		t_memory_stick* stick = buscar_stick(dir_fisica+escrito);
+		t_stick_km* stick = buscar_stick(dir_fisica+escrito);
 
         if (stick == NULL){
             return false;
         }
 
-		uint32_t disponible_stick = (stick->offset_base + stick->tamanio) - (dir_fisica + escrito);
+		uint32_t disponible_stick = (stick->info->offset_base + stick->info->tamanio) - (dir_fisica + escrito);
 
 		uint32_t escribir = (tamanio-escrito) < disponible_stick ? (tamanio-escrito) : disponible_stick;
 
-		//pa stick
+		// round-trip serializado por stick: el hilo lector me despierta al llegar MEMORIA_ESCRITA
+		pthread_mutex_lock(&stick->mutex);
+
 		t_paquete* paquete = crear_paquete(KERNEL_ESCRIBIR_MEMORIA);
 		uint32_t dir_mandar = dir_fisica + escrito;
 
@@ -583,17 +596,17 @@ bool escribir_dato(uint32_t dir_fisica, uint32_t tamanio, void* contenido){
 		agregar_a_paquete(paquete, (char*)contenido + escrito,escribir);
 		agregar_a_paquete(paquete, &escribir,sizeof(uint32_t));
 
-		enviar_paquete(paquete, stick->socket);
+		enviar_paquete(paquete, stick->info->socket);
 		eliminar_paquete(paquete);
 
-		int op_code = recibir_operacion(stick->socket);
-        if(op_code != MEMORIA_ESCRITA) {
-            log_error(memory_logger, "Se esperaba MEMORIA_ESCRITA, llegó: %d", op_code);
-        }
-		//vendria algo de stick ?
-		t_list* respuesta=recibir_paquete(stick->socket);
-		list_destroy_and_destroy_elements(respuesta, free);
-		//luego agrego lo que faltaría
+		sem_wait(&stick->sem_respuesta);
+
+		if(!stick->conectado){
+			pthread_mutex_unlock(&stick->mutex);
+			return false;
+		}
+
+		pthread_mutex_unlock(&stick->mutex);
 
 		escrito+=escribir;
 

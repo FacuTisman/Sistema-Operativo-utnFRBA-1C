@@ -174,9 +174,9 @@ void conectar_cpu_con_memory_sticks(int socket_cpu){
 		int cantidad_ms = list_size(lista_memory_stick);
 
 		for(int i=0; i < cantidad_ms; i++){
-			t_memory_stick* ms;
+			t_stick_km* ms;
 			ms = list_get(lista_memory_stick,i);
-			enviar_info_memory_stick(ms,socket_cpu);
+			enviar_info_memory_stick(ms->info,socket_cpu);
 		}
 	pthread_mutex_unlock(&mutex_lista_ms);
 }
