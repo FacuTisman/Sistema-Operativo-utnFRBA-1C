@@ -123,7 +123,7 @@ void* atender_memory(void* socket){
                 
                 sem_post(&sem_compactacion); 
                 sem_post(&sem_se_aniadio_memoria); //dice despues de realizar una compactacion
-                log_info(scheduler_logger,"## Fin de compactacion");
+                log_info(scheduler_logger,"## Fin de compactación");
                 break;
             }
             case AGREGO_MEMORIA:{
@@ -155,6 +155,29 @@ void* atender_memory(void* socket){
 
             case BSOD:{
                 log_error(scheduler_logger, "BSOD: memoria corrupta");
+
+                pthread_mutex_lock(&mutex_cpus);
+                    t_list* lista_cpus_ocupadas = list_filter(lista_cpus,cpu_ocupada);
+
+                    t_list* procesos_corriendo = list_create();
+                    for(int i = 0; i < list_size(lista_cpus_ocupadas); i++){
+                        t_cpu* cpu_actual = list_get(lista_cpus_ocupadas, i); 
+
+                        t_pcb* proceso = buscar_proceso_por_pid(cpu_actual->pid_ejecutandose);
+                        if(proceso != NULL){
+                            list_add(procesos_corriendo,proceso); 
+                        }
+                                     
+                    }
+
+                    for(int i = 0; i < list_size(procesos_corriendo);i++){
+                        t_pcb* proceso = list_get(procesos_corriendo, i);
+                        int pid = proceso->pid;
+                        log_info(scheduler_logger,"## (%d) finalizó su ejecución con motivo de BSOD", pid);
+                        finalizar_proceso(proceso);
+                    }
+
+                pthread_mutex_unlock(&mutex_cpus);
                 exit(EXIT_FAILURE);
                 break;
             }

@@ -912,7 +912,7 @@ void finalizar_proceso(t_pcb* proceso_a_terminar){
 }
 
 void remover_proceso(t_pcb* proceso_a_remover, t_list* lista){
-    //puede tardar muchos por los mutex ya que toda esta funcion se establece como REGION CRITICA
+    
         int pid_a_remover = proceso_a_remover->pid;
         bool es_mismo_proceso_por_pid(void* elem) {
             return ((t_pcb*)elem)->pid == pid_a_remover;

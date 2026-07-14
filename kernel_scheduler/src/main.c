@@ -4,7 +4,7 @@
 
 int main(int argc, char* argv[]) {
 
-	if(argc < 2){
+	if(argc < 3){
 		printf("Uso: %s [archivo config\n]",argv[0]);
 		exit(EXIT_FAILURE);
 	}
@@ -13,8 +13,9 @@ int main(int argc, char* argv[]) {
 
 // INICIAMOS LOG Y CONFIG
 
-    scheduler_logger = log_create("kernel_scheduler.log","KERNEL_SCHEDULER_LOGGER",1,LOG_LEVEL_INFO);
     scheduler_config = config_create(archivo_config);
+    char* log_level_str = config_get_string_value(scheduler_config,"LOG_LEVEL");
+    scheduler_logger = log_create("kernel_scheduler.log","KERNEL_SCHEDULER_LOGGER",1,log_level_from_string(log_level_str));
 
 // PARTE CLIENTE (cliente de Kernel)
 

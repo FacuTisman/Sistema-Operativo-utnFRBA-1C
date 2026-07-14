@@ -77,6 +77,7 @@ void* atender_cpu(void* cpu_a_atender) {
             case SYSCALL_MUTEX_CREATE: {
                 t_list* datos = recibir_paquete(cpu->socket_cpu);
                 char* nombre=list_get(datos,0);
+                log_info(scheduler_logger, "## (%d) - Solicitó syscall: MUTEX_CREATE", proceso->pid);
                 syscall_mutex_create(nombre);
                 list_destroy_and_destroy_elements(datos,free); 
                 break;
@@ -85,6 +86,7 @@ void* atender_cpu(void* cpu_a_atender) {
             case SYSCALL_MUTEX_LOCK: {
                 t_list* datos = recibir_paquete(cpu->socket_cpu);
                 char* nombre=list_get(datos,0);
+                log_info(scheduler_logger, "## (%d) - Solicitó syscall: MUTEX_LOCK", proceso->pid);
                 syscall_mutex_lock(proceso, nombre);
 
                 t_paquete* paquete_estado = crear_paquete(SYSCALL_MUTEX_LOCK);
@@ -102,6 +104,7 @@ void* atender_cpu(void* cpu_a_atender) {
             case SYSCALL_MUTEX_UNLOCK: {
                 t_list* datos = recibir_paquete(cpu->socket_cpu);
                 char* nombre=list_get(datos,0);
+                log_info(scheduler_logger, "## (%d) - Solicitó syscall: MUTEX_UNLOCK", proceso->pid);
                 syscall_mutex_unlock(proceso, nombre);
                 list_destroy_and_destroy_elements(datos,free); 
                 break;
@@ -111,6 +114,7 @@ void* atender_cpu(void* cpu_a_atender) {
                 t_list* paquete=recibir_paquete(cpu->socket_cpu);
                 int id = *((int *)list_get(paquete,0));
                 int tamanio = *((int*)list_get(paquete,1));
+                log_info(scheduler_logger, "## (%d) - Solicitó syscall: MEM_ALLOC", proceso->pid);
                 pthread_mutex_lock(&mutex_conexion_memory);
                     mandar_info_segmento_memory(tamanio, id, cpu->pid_ejecutandose);
                     sem_wait(&sem_respuesta_km);
@@ -119,7 +123,7 @@ void* atender_cpu(void* cpu_a_atender) {
                 list_destroy_and_destroy_elements(paquete,free);
                 if(respuesta==2){
                     // desaloja CPUs, espera confirmación, etc.
-                    log_info(scheduler_logger,"## Inicio de compactacion");
+                    log_info(scheduler_logger,"## Inicio de compactación");
                     manejar_compactacion(cpu);
                    pthread_mutex_lock(&mutex_conexion_memory);
                         mandar_info_segmento_memory(tamanio, id, cpu->pid_ejecutandose);
@@ -142,8 +146,8 @@ void* atender_cpu(void* cpu_a_atender) {
                 int respuesta;
                 t_list* paquete= recibir_paquete(cpu->socket_cpu);
                 int id = *((int *)list_get(paquete,0));
-                
 
+                log_info(scheduler_logger, "## (%d) - Solicitó syscall: MEM_FREE", proceso->pid);
                 pthread_mutex_lock(&mutex_conexion_memory);
                     mandar_id_segmento_memory(id, cpu->pid_ejecutandose);
                     sem_wait(&sem_respuesta_km);
@@ -168,6 +172,7 @@ void* atender_cpu(void* cpu_a_atender) {
 
                 int prioridad=*prio;
 
+                log_info(scheduler_logger, "## (%d) - Solicitó syscall: INIT_PROC", proceso->pid);
                 crear_proceso(path_archivo,prioridad);
                 list_destroy_and_destroy_elements(datos,free); 
                 break;
@@ -177,6 +182,7 @@ void* atender_cpu(void* cpu_a_atender) {
                 t_list* paquete_exit = recibir_paquete(cpu->socket_cpu);
                 list_destroy_and_destroy_elements(paquete_exit, free);
 
+                log_info(scheduler_logger, "## (%d) - Solicitó syscall: EXIT", proceso->pid);
                 log_info(scheduler_logger, "## (%d) finalizó su ejecución con motivo de EXIT", proceso->pid);
                 
                 t_paquete* paquete_fin = crear_paquete(SYSCALL_EXIT);
