@@ -6,7 +6,7 @@ source "$DIR/common.sh"
 SRC="$REPO_ROOT/pruebas/planificacion"
 PROCESO="PCP.prc"
 STICKS=("memory_stick.config:256")
-IO_TYPES=("STDOUT")
+IO_TYPES=("SLEEP" "STDIN" "STDOUT")
 
 parse_args "$@"
 run_test

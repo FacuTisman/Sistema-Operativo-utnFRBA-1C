@@ -9,7 +9,7 @@ source "$DIR/common.sh"
 SRC="$REPO_ROOT/pruebas/estabilidad"
 PROCESO=""
 STICKS=("memory_stick.config:256")
-IO_TYPES=("STDOUT")
+IO_TYPES=("SLEEP" "STDIN" "STDOUT")
 
 parse_args "$@"
 if [[ -z "$PROCESO" ]]; then

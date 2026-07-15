@@ -9,7 +9,7 @@ SRC="$REPO_ROOT/pruebas/memoria"
 PROCESO="PLANI_MEM.prc"
 STICKS=("memory_stick_1.config:16" "memory_stick_2.config:32" \
         "memory_stick_3.config:64" "memory_stick_4.config:128")
-IO_TYPES=("STDOUT")
+IO_TYPES=("SLEEP" "STDIN" "STDOUT")
 
 parse_args "$@"
 run_test

@@ -7,7 +7,7 @@ source "$DIR/common.sh"
 SRC="$REPO_ROOT/pruebas/herencia"
 PROCESO="PHP.prc"
 STICKS=("memory_stick_1.config:16" "memory_stick_2.config:16")
-IO_TYPES=("STDOUT")
+IO_TYPES=("SLEEP" "STDIN" "STDOUT")
 
 parse_args "$@"
 run_test

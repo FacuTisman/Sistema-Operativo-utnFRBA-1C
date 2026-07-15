@@ -50,7 +50,7 @@ solo se lanzan los módulos elegidos.
 | `start_base.sh`          | `PLANI_PRE_0.prc` | 1× 256 | 2º run: `--proceso MEMORIA_PRE_0.prc` |
 | `start_planificacion.sh` | `PCP.prc`         | 1× 256 | Corto plazo |
 | `start_memoria.sh`       | `PLANI_MEM.prc`   | 4× (16/32/64/128) | 2º run: `--allocation WORST` |
-| `start_mediano.sh`       | `PMP.prc`         | 4× (16/16/32/64)  | Levanta IO `STDIN` + `STDOUT` |
+| `start_mediano.sh`       | `PMP.prc`         | 4× (16/16/32/64)  | Ingresá texto en la ventana `io_STDIN` |
 | `start_herencia.sh`      | `PHP.prc`         | 2× (16/16) | Herencia de prioridades |
 | `start_estabilidad.sh`   | (obligatorio `--proceso`) | 1× 256 | Config la indica el ayudante |
 
