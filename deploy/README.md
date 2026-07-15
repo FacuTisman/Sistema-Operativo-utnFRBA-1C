@@ -22,6 +22,11 @@ kernel_memory -> memory_stick(s) -> swap -> kernel_scheduler -> io -> cpu
 | `--proceso <archivo.prc>`    | proceso inicial del scheduler | — |
 | `--allocation <BEST\|WORST>` | `ALLOCATION_STRATEGY` de kernel_memory | — |
 | `--cpu-id <n>`               | identificador de la CPU (default 1) | cpu |
+| `--modulos <lista>`          | qué módulos levanta **esta** máquina (coma). Default: todos | — |
+
+Módulos válidos para `--modulos`: `kernel_memory`, `memory_stick`, `swap`,
+`kernel_scheduler`, `io`, `cpu` (o `todos`). El orden de arranque se respeta siempre;
+solo se lanzan los módulos elegidos.
 
 ## Pruebas
 
@@ -51,3 +56,46 @@ kernel_memory -> memory_stick(s) -> swap -> kernel_scheduler -> io -> cpu
 # Bajar todo entre pruebas
 ./deploy/kill_all.sh
 ```
+
+## Deploy en 2 (o más) máquinas
+
+La idea: **la misma prueba** corre en las dos VMs, con las **mismas IPs**, pero cada una
+levanta **distintos módulos** con `--modulos`. Las IPs le dicen a cada módulo dónde están
+los demás.
+
+### 1. Preparar cada VM (una sola vez): compilar con so-deploy
+Primero asegurate de haber hecho `git push` de tu código (para que incluya `deploy/` y
+`pruebas/`). Luego, en **cada** VM:
+
+```bash
+git clone https://github.com/sisoputnfrba/so-deploy.git
+cd so-deploy
+./deploy.sh -r=main -p=utils -p=kernel_memory -p=memory_stick -p=swap \
+            -p=kernel_scheduler -p=cpu -p=io  tp-2026-1c-Pinguino-Cosmico
+```
+
+Eso instala las Commons, clona tu repo y compila todos los módulos en esa VM.
+(`-r=main` = la branch donde está tu código.)
+
+### 2. Levantar los módulos, repartidos por máquina
+Supongamos memoria en `10.0.0.1` y kernel en `10.0.0.2`. Entrá al repo clonado
+(`cd ~/so-deploy/tp-2026-1c-Pinguino-Cosmico`) en cada VM.
+
+```bash
+# --- Máquina A (10.0.0.1): lado memoria. ARRANCAR PRIMERO ---
+./deploy/start_planificacion.sh \
+    --ip-kernel-memory 10.0.0.1 --ip-memory-stick 10.0.0.1 \
+    --modulos kernel_memory,memory_stick,swap
+
+# --- Máquina B (10.0.0.2): lado kernel. Arrancar DESPUÉS de que A esté levantada ---
+./deploy/start_planificacion.sh \
+    --ip-kernel-memory 10.0.0.1 --ip-memory-stick 10.0.0.1 --ip-kernel-scheduler 10.0.0.2 \
+    --modulos kernel_scheduler,io,cpu
+```
+
+> **Importante:** arrancá siempre la máquina de **memoria primero** (kernel_memory tiene que
+> estar escuchando) y recién después la de **kernel**. El reparto de módulos es libre: podés
+> poner, por ejemplo, una CPU extra en una tercera máquina con `--modulos cpu --cpu-id 2`.
+
+El `.prc` inicial (`PCP.prc`, etc.) solo hace falta en la máquina que corre **kernel_memory**
+(lo resuelve vía `SCRIPTS_BASEPATH`), no en las demás.

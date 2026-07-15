@@ -25,6 +25,11 @@ IP_MS="127.0.0.1"   # IP donde corre memory_stick    -> reemplaza IP_MEMORY_STIC
 ALLOCATION=""       # si se setea, pisa ALLOCATION_STRATEGY de kernel_memory
 CPU_ID="${CPU_ID:-1}"
 
+# Módulos que levanta ESTA máquina. Por defecto todos (deploy en una sola compu).
+# Para repartir en varias máquinas, elegí en cada una con --modulos.
+MODULOS_TODOS="kernel_memory memory_stick swap kernel_scheduler io cpu"
+MODULOS="$MODULOS_TODOS"
+
 usage() {
     cat >&2 <<EOF
 Uso: $(basename "${0}") [opciones]
@@ -34,7 +39,17 @@ Uso: $(basename "${0}") [opciones]
   --proceso              <archivo.prc> proceso inicial del scheduler
   --allocation           <BEST|WORST>  pisa ALLOCATION_STRATEGY de kernel_memory
   --cpu-id               <n>           identificador de la CPU (default 1)
+  --modulos              <lista>       módulos a levantar en ESTA máquina, separados
+                                       por coma. Default: todos. Válidos:
+                                       kernel_memory,memory_stick,swap,
+                                       kernel_scheduler,io,cpu  (o 'todos')
   -h | --help                          muestra esta ayuda
+
+Ejemplos multi-máquina (misma prueba, distinta IP y distintos módulos por compu):
+  # Máquina A (memoria): kernel_memory + memory_stick + swap
+  $(basename "${0}") --ip-kernel-memory 10.0.0.1 --modulos kernel_memory,memory_stick,swap
+  # Máquina B (kernel): kernel_scheduler + io + cpu, apuntando a la memoria de A
+  $(basename "${0}") --ip-kernel-memory 10.0.0.1 --ip-memory-stick 10.0.0.1 --modulos kernel_scheduler,io,cpu
 EOF
 }
 
@@ -47,8 +62,28 @@ parse_args() {
             --proceso)             PROCESO="${2:?falta valor para --proceso}"; shift 2;;
             --allocation)          ALLOCATION="${2:?falta valor para --allocation}"; shift 2;;
             --cpu-id)              CPU_ID="${2:?falta valor para --cpu-id}"; shift 2;;
+            --modulos)
+                MODULOS="${2:?falta valor para --modulos}"
+                MODULOS="${MODULOS//,/ }"                       # comas -> espacios
+                [[ "$MODULOS" == "todos" || "$MODULOS" == "todo" ]] && MODULOS="$MODULOS_TODOS"
+                shift 2;;
             -h|--help)             usage; exit 0;;
             *) echo "ERROR: opción desconocida: $1" >&2; usage; exit 1;;
+        esac
+    done
+}
+
+# ¿Está el módulo $1 en la lista MODULOS a levantar en esta máquina?
+_is_selected() { [[ " $MODULOS " == *" $1 "* ]]; }
+
+# Valida que todos los nombres de --modulos sean válidos.
+_validate_modulos() {
+    local m
+    for m in $MODULOS; do
+        case "$m" in
+            kernel_memory|memory_stick|swap|kernel_scheduler|io|cpu) ;;
+            *) echo "ERROR: módulo desconocido en --modulos: '$m'" >&2
+               echo "       válidos: $MODULOS_TODOS" >&2; exit 1;;
         esac
     done
 }
@@ -97,12 +132,10 @@ setup_configs() {
 }
 
 chmod_bins() {
-    echo "==> Dando permisos de ejecución a los binarios..."
-    local bins=(kernel_memory/bin/kernel_memory memory_stick/bin/memory_stick \
-                swap/bin/swap kernel_scheduler/bin/kernel_scheduler \
-                cpu/bin/cpu io/bin/io)
-    local b
-    for b in "${bins[@]}"; do
+    echo "==> Dando permisos de ejecución a los binarios seleccionados..."
+    local m b
+    for m in $MODULOS; do
+        b="$m/bin/$m"
         [[ -f "$b" ]] || { echo "ERROR: falta el binario $b (¿compilaste el módulo?)" >&2; exit 1; }
         chmod +x "$b"
     done
@@ -132,17 +165,32 @@ launch_sticks() {
 # Orden ESTRICTO (memoria escucha; stick/swap/scheduler se conectan a ella;
 # io y cpu al scheduler). La CPU se levanta ÚLTIMA, detrás de IO.
 run_test() {
+    _validate_modulos
     setup_configs "$SRC"
     chmod_bins
-    echo "==> Iniciando módulos en orden estricto (sleep 2 entre cada uno)..."
-    launch "kernel_memory" "./kernel_memory/bin/kernel_memory ./kernel_memory/kernel_memory.config"
-    launch_sticks
-    launch "swap" "./swap/bin/swap ./swap/swap.config"
-    launch "kernel_scheduler" "./kernel_scheduler/bin/kernel_scheduler ./kernel_scheduler/kernel_scheduler.config $PROCESO"
-    local tipo
-    for tipo in "${IO_TYPES[@]}"; do
-        launch "io_$tipo" "./io/bin/io ./io/io.config $tipo"
-    done
-    launch "cpu_${CPU_ID}" "./cpu/bin/cpu ./cpu/cpu.config ${CPU_ID}"
-    echo "==> Todos los módulos fueron lanzados. Revisá cada ventana para ver los logs."
+    echo "==> Módulos a levantar en esta máquina: $MODULOS"
+    echo "==> Iniciando en orden estricto (sleep 2 entre cada uno)..."
+    # El orden se respeta siempre; solo se lanzan los módulos seleccionados.
+    if _is_selected kernel_memory; then
+        launch "kernel_memory" "./kernel_memory/bin/kernel_memory ./kernel_memory/kernel_memory.config"
+    fi
+    if _is_selected memory_stick; then
+        launch_sticks
+    fi
+    if _is_selected swap; then
+        launch "swap" "./swap/bin/swap ./swap/swap.config"
+    fi
+    if _is_selected kernel_scheduler; then
+        launch "kernel_scheduler" "./kernel_scheduler/bin/kernel_scheduler ./kernel_scheduler/kernel_scheduler.config $PROCESO"
+    fi
+    if _is_selected io; then
+        local tipo
+        for tipo in "${IO_TYPES[@]}"; do
+            launch "io_$tipo" "./io/bin/io ./io/io.config $tipo"
+        done
+    fi
+    if _is_selected cpu; then
+        launch "cpu_${CPU_ID}" "./cpu/bin/cpu ./cpu/cpu.config ${CPU_ID}"
+    fi
+    echo "==> Módulos lanzados. Revisá cada ventana para ver los logs."
 }
