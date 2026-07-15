@@ -12,10 +12,6 @@
 #include<assert.h>
 #include <pthread.h>
 #include <semaphore.h>
-
-// [FASE0-DBG] Helper temporal de diagnóstico. Loguea a stderr con timestamp (ms) y flush.
-// Se ve en la ventana tmux de cada módulo. Grepeable por "[FASE0-DBG". QUITAR al terminar.
-void fase0_dbg(const char* fmt, ...);
 typedef enum
 {
 	CONECTADO,

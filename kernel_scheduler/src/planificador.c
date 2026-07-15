@@ -544,10 +544,7 @@ void* manejar_quantum(void* arg) {
     if (cpu->estado_ocupacion == 1 && cpu->id_rafaga == ticket_esperado && pid == cpu->pid_ejecutandose) {
         
         op_code interrupcion = FIN_QUANTUM;
-        // [FASE0-DBG] enviamos FIN_QUANTUM con mutex_cpus tomado (candidato a stall si el send bloquea).
-        fase0_dbg("SCHED envia FIN_QUANTUM a cpu sock=%d pid=%d (con mutex_cpus tomado)", cpu->socket_cpu, pid);
         send(cpu->socket_cpu, &interrupcion, sizeof(int), 0);
-        fase0_dbg("SCHED FIN_QUANTUM enviado sock=%d pid=%d", cpu->socket_cpu, pid);
     }
     pthread_mutex_unlock(&mutex_cpus);
     return NULL;
@@ -756,8 +753,6 @@ void intentar_desalojar_proceso(t_pcb* proceso_nuevo){
         cpu_victima->prioridad_desalojante = proceso_nuevo->prioridad_actual;
 
         op_code interrupcion = DESALOJO_PRIORIDAD;
-        // [FASE0-DBG] interrupción de preempción por prioridad hacia una CPU víctima.
-        fase0_dbg("SCHED envia DESALOJO_PRIORIDAD a cpu sock=%d victima_pid=%d por pid=%d", cpu_victima->socket_cpu, cpu_victima->pid_ejecutandose, proceso_nuevo->pid);
         send(cpu_victima->socket_cpu, &interrupcion, sizeof(int), 0);
     }
 
