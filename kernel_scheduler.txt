@@ -1,4 +1,5 @@
-[INFO] 16:16:06:406 KERNEL_SCHEDULER_LOGGER/(3022:3022): ## Conectado a Kernel Memory
+
+INFO] 16:16:06:406 KERNEL_SCHEDULER_LOGGER/(3022:3022): ## Conectado a Kernel Memory
 [INFO] 16:16:06:407 KERNEL_SCHEDULER_LOGGER/(3022:3022): ## (0) Se crea el proceso - Estado: NEW
 [INFO] 16:16:06:408 KERNEL_SCHEDULER_LOGGER/(3022:3022): Server: Scheduler conectado
 [INFO] 16:16:06:408 KERNEL_SCHEDULER_LOGGER/(3022:3026): ## (0) Pasa del estado NEW al estado READY
