@@ -68,15 +68,25 @@ int check_interrupt(int socket_sc) {
     }
 
     int interrupcion;
-    
-    if(recv(socket_sc, &interrupcion, sizeof(int), MSG_PEEK | MSG_DONTWAIT) > 0) {
-        
+
+    // [FASE0-DBG] capturamos cuántos bytes espió el MSG_PEEK: si es <4, es un int PARCIAL
+    // y el valor 'interrupcion' está incompleto/basura -> raíz de la desincronización.
+    int _peek = recv(socket_sc, &interrupcion, sizeof(int), MSG_PEEK | MSG_DONTWAIT);
+    if(_peek > 0) {
+
+        if(_peek != (int)sizeof(int)) {
+            fase0_dbg("CPU check_interrupt: PEEK PARCIAL de %d bytes (valor=%d) sock=%d -> riesgo de desync", _peek, interrupcion, socket_sc);
+        }
+
         if (interrupcion == FIN_QUANTUM || interrupcion == 54 || interrupcion == COMPACTACION || interrupcion==56 || interrupcion==DESALOJO_PRIORIDAD || interrupcion == 55) {
-            recv(socket_sc, &interrupcion, sizeof(int), MSG_DONTWAIT);
+            int _cons = recv(socket_sc, &interrupcion, sizeof(int), MSG_DONTWAIT);
+            // [FASE0-DBG] consumimos 4 bytes del stream. Si peek fue parcial o esto cae en
+            // medio de otro paquete, aquí es donde se rompe la sincronización.
+            fase0_dbg("CPU check_interrupt: CONSUME interrupcion=%d (recv devolvio %d) sock=%d", interrupcion, _cons, socket_sc);
             return interrupcion;
         }
-        
-        return 0; 
+
+        return 0;
     }
     return 0; // no había nada, no hay interrupción
 }

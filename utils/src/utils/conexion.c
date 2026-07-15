@@ -1,5 +1,25 @@
 #include"conexion.h"
 #include <errno.h>
+#include <sys/time.h>
+#include <stdarg.h>
+
+// [FASE0-DBG] Instrumentación temporal para confirmar la causa del freeze. QUITAR al terminar.
+void fase0_dbg(const char* fmt, ...) {
+	struct timeval tv;
+	gettimeofday(&tv, NULL);
+	struct tm tm_now;
+	localtime_r(&tv.tv_sec, &tm_now);
+	char ts[16];
+	strftime(ts, sizeof(ts), "%H:%M:%S", &tm_now);
+	fprintf(stderr, "[FASE0-DBG %s.%03ld] ", ts, (long)(tv.tv_usec / 1000));
+	va_list ap;
+	va_start(ap, fmt);
+	vfprintf(stderr, fmt, ap);
+	va_end(ap);
+	fprintf(stderr, "\n");
+	fflush(stderr);
+}
+
 //PARTE CLIENTE
 
 void* serializar_paquete(t_paquete* paquete, int bytes)
@@ -199,13 +219,30 @@ void* recibir_buffer(int* size, int socket_cliente)
 {
 	void * buffer;
 
-	recv(socket_cliente, size, sizeof(int), MSG_WAITALL);
+	// [FASE0-DBG] capturamos cuánto devolvió el primer recv del tamaño.
+	int _r1 = recv(socket_cliente, size, sizeof(int), MSG_WAITALL);
+	if (_r1 != (int)sizeof(int)) {
+		// recv corto/cierre: síntoma directo de desincronización del stream.
+		fase0_dbg("recibir_buffer: recv(size) devolvio %d (esperaba 4) sock=%d -> posible desync/cierre", _r1, socket_cliente);
+	}
 	if (*size <= 0) { // Si el paquete viene vacío o corrupto
         return NULL;  // Lo atajamos antes de que se rompa el TCP
     }
-	
+
+	// [FASE0-DBG] En la Prueba Base ningún paquete legítimo supera ~unos cientos de bytes.
+	// Un size > 8192 casi seguro es basura por desincronización: el recv de abajo se va a
+	// COLGAR esperando bytes que no llegan. Si esta línea queda como ÚLTIMA del log de un
+	// módulo = HANG confirmado (y el size muestra qué valor basura se leyó).
+	if (*size > 8192) {
+		fase0_dbg("recibir_buffer: SIZE SOSPECHOSO=%d sock=%d -> voy a recv bloqueante (si es la ultima linea = HANG)", *size, socket_cliente);
+	}
+
 	buffer = malloc(*size);
-	recv(socket_cliente, buffer, *size, MSG_WAITALL);
+	int _r2 = recv(socket_cliente, buffer, *size, MSG_WAITALL);
+
+	if (*size > 8192) {
+		fase0_dbg("recibir_buffer: recv(%d) OK devolvio %d sock=%d (no era hang, pero hubo size grande)", *size, _r2, socket_cliente);
+	}
 
 	return buffer;
 }
