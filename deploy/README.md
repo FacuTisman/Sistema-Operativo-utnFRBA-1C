@@ -3,14 +3,29 @@
 Scripts para levantar el sistema distribuido para cada prueba final. Cada `start_*.sh`
 copia los `.config` desde `pruebas/<prueba>/` a cada módulo, reemplaza las IPs por parámetro,
 da permisos a los binarios y levanta los módulos en **orden estricto** (con `sleep 2` entre
-cada uno), cada uno en una ventana `gnome-terminal`:
+cada uno), cada uno en su propia ventana dentro de una sesión `tmux` llamada `plugnpray`:
 
 ```
 kernel_memory -> memory_stick(s) -> swap -> kernel_scheduler -> io -> cpu
 ```
 
-> Requiere tener los módulos **compilados** (binarios en `*/bin/`) y `gnome-terminal`.
+Se usa `tmux` (no `gnome-terminal`) para que funcione **headless** sobre SSH/PowerShell, sin
+entorno gráfico, como en las VMs Ubuntu Server de la evaluación.
+
+> Requiere tener los módulos **compilados** (binarios en `*/bin/`) y `tmux` instalado.
+> Si la VM no lo trae: `sudo apt-get install -y tmux`.
 > Los procesos iniciales (`.prc`) deben estar en `SCRIPTS_BASEPATH` (`/home/utnso/plug-n-pray-pruebas/`).
+
+## Ver / bajar los módulos
+
+```bash
+./deploy/attach.sh          # asociarse a la sesión (o: tmux attach -t plugnpray)
+./deploy/kill_all.sh        # bajar todos los módulos y cerrar la sesión tmux
+```
+
+Dentro de tmux: `Ctrl-b w` lista las ventanas, `Ctrl-b n`/`Ctrl-b p` cambian de módulo y
+`Ctrl-b d` te desasocia **sin cortar** nada (los módulos siguen corriendo). Para la prueba
+Mediano Plazo, entrá a la ventana `io_STDIN` y tipeá el texto ahí.
 
 ## Parámetros (todos opcionales, default `127.0.0.1`)
 

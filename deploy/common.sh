@@ -25,6 +25,10 @@ IP_MS="127.0.0.1"   # IP donde corre memory_stick    -> reemplaza IP_MEMORY_STIC
 ALLOCATION=""       # si se setea, pisa ALLOCATION_STRATEGY de kernel_memory
 CPU_ID="${CPU_ID:-1}"
 
+# Sesión tmux donde vive cada módulo (una ventana por módulo). Headless: funciona
+# sobre SSH/PowerShell sin entorno gráfico. Mismo nombre usado por kill_all.sh y attach.sh.
+TMUX_SESSION="plugnpray"
+
 # Módulos que levanta ESTA máquina. Por defecto todos (deploy en una sola compu).
 # Para repartir en varias máquinas, elegí en cada una con --modulos.
 MODULOS_TODOS="kernel_memory memory_stick swap kernel_scheduler io cpu"
@@ -141,13 +145,27 @@ chmod_bins() {
     done
 }
 
-# launch <titulo> <comando...>  -> abre una ventana nueva y espera 2s.
+# Aborta si tmux no está instalado (imprescindible para levantar los módulos).
+_check_tmux() {
+    command -v tmux >/dev/null 2>&1 || {
+        echo "ERROR: falta tmux. Instalalo con: sudo apt-get install -y tmux" >&2
+        exit 1
+    }
+}
+
+# launch <titulo> <comando...>  -> abre una ventana tmux nueva en $TMUX_SESSION y espera 2s.
+# La primera llamada crea la sesión (detached); las siguientes agregan ventanas.
+# El `; exec bash` deja la ventana abierta aunque el módulo termine/crashee (para ver logs).
 launch() {
     local titulo="$1"; shift
     local cmd="$*"
     echo "==> Levantando $titulo"
     echo "    $cmd"
-    gnome-terminal --title="$titulo" -- bash -c "$cmd ; exec bash"
+    if tmux has-session -t "$TMUX_SESSION" 2>/dev/null; then
+        tmux new-window -t "$TMUX_SESSION" -n "$titulo" "bash -lc '$cmd ; exec bash'"
+    else
+        tmux new-session -d -s "$TMUX_SESSION" -n "$titulo" "bash -lc '$cmd ; exec bash'"
+    fi
     sleep 2
 }
 
@@ -166,6 +184,10 @@ launch_sticks() {
 # io y cpu al scheduler). La CPU se levanta ÚLTIMA, detrás de IO.
 run_test() {
     _validate_modulos
+    _check_tmux
+    # Arrancar limpio: si quedó una sesión de una corrida anterior en esta máquina,
+    # la matamos (esto también baja los procesos que vivían adentro).
+    tmux kill-session -t "$TMUX_SESSION" 2>/dev/null || true
     setup_configs "$SRC"
     chmod_bins
     echo "==> Módulos a levantar en esta máquina: $MODULOS"
@@ -192,5 +214,8 @@ run_test() {
     if _is_selected cpu; then
         launch "cpu_${CPU_ID}" "./cpu/bin/cpu ./cpu/cpu.config ${CPU_ID}"
     fi
-    echo "==> Módulos lanzados. Revisá cada ventana para ver los logs."
+    echo "==> Módulos lanzados en la sesión tmux '$TMUX_SESSION'."
+    echo "    Ver logs / tipear en el IO STDIN:  ./deploy/attach.sh   (o: tmux attach -t $TMUX_SESSION)"
+    echo "      Ctrl-b w  lista ventanas   |   Ctrl-b n/p  cambia de módulo   |   Ctrl-b d  desasocia sin cortar"
+    echo "    Bajar todo:  ./deploy/kill_all.sh"
 }

@@ -10,4 +10,11 @@ for m in cpu io kernel_scheduler memory_stick swap kernel_memory; do
         echo "    $m no estaba corriendo"
     fi
 done
+# Cierra la sesión tmux (esto ya baja los procesos que viven adentro; el pkill de
+# arriba queda como red de seguridad para procesos lanzados fuera de tmux).
+if tmux kill-session -t plugnpray 2>/dev/null; then
+    echo "    sesión tmux plugnpray cerrada"
+else
+    echo "    sesión tmux plugnpray no estaba abierta"
+fi
 echo "==> Listo."

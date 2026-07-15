@@ -5,8 +5,16 @@
       "path": "kernel_scheduler"
     },
     {
+      "name": "pruebas",
+      "path": "pruebas"
+    },
+    {
       "name": "kernel_memory",
       "path": "kernel_memory"
+    },
+    {
+      "name": "deploy",
+      "path": "deploy"
     },
     {
       "name": "cpu",
