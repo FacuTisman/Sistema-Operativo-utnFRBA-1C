@@ -18,6 +18,8 @@ void* atender_scheduler(void* socket){
 			    int* pid =list_get(datos,0);
 
 			    char* path_relativo = list_get(datos,1);
+
+				list_destroy_and_destroy_elements(datos,free);
 				
 			    char* path_completo =malloc(strlen(SCRIPTS_BASEPATH)+strlen(path_relativo) + 2);
 			    sprintf(path_completo, "%s/%s",SCRIPTS_BASEPATH,path_relativo);
@@ -40,25 +42,28 @@ void* atender_scheduler(void* socket){
                 enviar_paquete(respuesta, socket_scheduler);
                 eliminar_paquete(respuesta);
 
+
 				break;
 			}
 			case SYSCALL_EXIT: {
 				t_list* datos = recibir_paquete(socket_scheduler);
-				int* pid = list_get(datos, 0);
-				int valor_pid = *pid;
+				int pid = *(int*) list_get(datos, 0);
 				list_destroy_and_destroy_elements(datos, free);
 
 				pthread_mutex_lock(&mutex_procesos);
-					t_proceso* proceso = buscar_proceso(valor_pid);
+					t_proceso* proceso = buscar_proceso(pid);
+					
 					if (proceso != NULL) {
+						int i=0;
 						while (!list_is_empty(proceso->contexto->tabla_segmentos)) {
-							int i=0;
 							t_segmento* seg = list_get(proceso->contexto->tabla_segmentos, i);							
-							eliminar_segmento(valor_pid, seg->id_segmento); 
+							eliminar_segmento(pid, seg->id_segmento); 
 							i++;
 						}
-						bool mismo_pid(void* e) { return ((t_proceso*)e)->pid == valor_pid; }
+						bool mismo_pid(void* e) { return ((t_proceso*)e)->pid == pid; }
+
 						list_remove_by_condition(lista_procesos, mismo_pid);
+
 						list_destroy_and_destroy_elements(proceso->contexto->tabla_segmentos, free);
 						free(proceso->contexto);
 						free(proceso->path_instrucciones);
@@ -96,6 +101,8 @@ void* atender_scheduler(void* socket){
 				int* id_seg = list_get(datos,0);
 				int* pid = list_get(datos,1);
 				
+
+
 				eliminar_segmento(*pid,*id_seg);
 
 				list_destroy_and_destroy_elements(datos, free);
@@ -125,6 +132,8 @@ void* atender_scheduler(void* socket){
 
 				if(!validar){
 					list_destroy_and_destroy_elements(datos,free);
+					
+					//hay que mandar algo ?
 					break;
 				}
 
@@ -183,6 +192,7 @@ void* atender_scheduler(void* socket){
 				agregar_a_paquete(respuesta, &cabe, sizeof(int));
 				enviar_paquete(respuesta, socket_scheduler);
 				eliminar_paquete(respuesta);
+
 				break;
 			}
 			case SUSPENDER_PROCESO: {
@@ -196,6 +206,7 @@ void* atender_scheduler(void* socket){
 				agregar_a_paquete(respuesta, &res, sizeof(int));
 				enviar_paquete(respuesta, socket_scheduler);
 				eliminar_paquete(respuesta);
+
 				break;
 			}
 			case DESUSPENDER_PROCESO: {
@@ -227,8 +238,12 @@ void* atender_scheduler(void* socket){
 				break;
 			}
 			case -1:
+
+				
 				log_error(memory_logger, "el cliente se desconecto. Terminando servidor");
 				exit(EXIT_FAILURE);
+
+
 				break;
 			default:
                 log_warning(memory_logger, "Operación desconocida recibida de SCHEDULER: %d", cod_op);
@@ -258,7 +273,7 @@ int crear_segmento(int pid, int id_segmento, uint32_t tamanio,int socket_schedul
 
 	t_hueco_libre* huecoLibre = seleccionar_hueco(tamanio);
 
-	uint32_t memoria_libre = tamanioMemoriaLibre();
+	uint32_t memoria_libre = tamanio_memoria_libre();
 
 	//Es cuando surge la compactación
 
@@ -412,10 +427,11 @@ t_stick_km* buscar_stick(uint32_t dir_fisica){
 
 //Funcion para calcular tamanio de huecos libres
 
-uint32_t tamanioMemoriaLibre() {
+uint32_t tamanio_memoria_libre() {
 
 	uint32_t tamanioLibre =0;
 	//Creo que faltaria un mutex
+
 	for(int i=0;i < list_size(lista_huecos_libres);i++){
 		
 		t_hueco_libre* hueco = list_get(lista_huecos_libres,i);
@@ -432,24 +448,28 @@ t_hueco_libre* seleccionar_hueco(uint32_t tamanio){
 
 	bool es_best = strcmp(ALLOCATION_STRATEGY, "BEST") ==0;
 
-	for(int i=0; i< list_size(lista_huecos_libres); i++){
-		t_hueco_libre* elemento = list_get(lista_huecos_libres, i);
+	pthread_mutex_lock(&mutex_huecos_libres);
 
-		if(elemento->tamanio < tamanio) continue;
+		for(int i=0; i< list_size(lista_huecos_libres); i++){
+			t_hueco_libre* elemento = list_get(lista_huecos_libres, i);
 
-		if(elegido == NULL){
-			elegido = elemento;
-			continue;
+			if(elemento->tamanio < tamanio) continue;
+
+			if(elegido == NULL){
+				elegido = elemento;
+				continue;
+			}
+			//Si es el agoritmo best daria el mas chico
+			//hueco libre mas pequeño que sea suficiente
+			//aumenta la fragmentación externa
+			if(es_best && (elemento->tamanio < elegido->tamanio )) elegido = elemento; 
+			//claramente si no lo es, usa el worst 
+			//hueco libre mas grande disponible
+			//utiliza los huecos de espacio mas grandes
+			if(!es_best && (elemento->tamanio > elegido->tamanio)) elegido = elemento; 
 		}
-		//Si es el agoritmo best daria el mas chico
-		//hueco libre mas pequeño que sea suficiente
-		//aumenta la fragmentación externa
-		if(es_best && (elemento->tamanio < elegido->tamanio )) elegido = elemento; 
-		//claramente si no lo es, usa el worst 
-		//hueco libre mas grande disponible
-		//utiliza los huecos de espacio mas grandes
-		if(!es_best && (elemento->tamanio > elegido->tamanio)) elegido = elemento; 
-	}
+
+	pthread_mutex_unlock(&mutex_huecos_libres);
 
 	return elegido;
 }
@@ -474,6 +494,7 @@ t_hueco_libre* seleccionar_hueco(uint32_t tamanio){
 bool traducir_direccion_km(int pid, uint32_t dir_logica, uint32_t tamanio, uint32_t* dir_fisica){
 
 	t_proceso* proceso = buscar_proceso(pid);
+
 	if(proceso == NULL){
 		log_error(memory_logger, "Traducción: PID %d inexistente", pid);
 		return false;
@@ -665,7 +686,7 @@ void compactar(){
 
 	//Toca calcular el nuevo hueco libre
 
-	uint32_t tamanio_memoria_total = tamanioMemoriaLibre();
+	uint32_t tamanio_memoria_total = tamanio_memoria_libre();
 
 
 	list_destroy_and_destroy_elements(lista_huecos_libres,free);

@@ -90,58 +90,65 @@ void *atender_cliente(void* socket){
 
 		//tamanioMax +=tamanio;
 
-		uint32_t offset =0;
-		if(list_size(lista_memory_stick) >0){
-			t_stick_km* ultimo = list_get(lista_memory_stick,list_size(lista_memory_stick)-1);
+		uint32_t offset;
 
-			offset= ultimo->info->offset_base+ultimo->info->tamanio;
-		}
+		pthread_mutex_lock(&mutex_lista_ms);
 
+			offset =0;
 
-		info->id = list_size(lista_memory_stick);
-		info->socket = socket_cliente;
-		info->offset_base = offset;
-		info->tamanio = tamanio;
+			if(list_size(lista_memory_stick) >0){
+				t_stick_km* ultimo = list_get(lista_memory_stick,list_size(lista_memory_stick)-1);
 
-		// Wrapper local del KM con las primitivas de sincronización
-		t_stick_km* stick = malloc(sizeof(t_stick_km));
-		stick->info = info;
-		pthread_mutex_init(&stick->mutex, NULL);
-		sem_init(&stick->sem_respuesta, 0, 0);
-		stick->respuesta = NULL;
-		stick->conectado = true;
+				offset= ultimo->info->offset_base+ultimo->info->tamanio;
+			}
 
+			info->id = list_size(lista_memory_stick);
+			info->socket = socket_cliente;
+			info->offset_base = offset;
+			info->tamanio = tamanio;
+
+			// Wrapper local del KM con las primitivas de sincronización
+			t_stick_km* stick = malloc(sizeof(t_stick_km));
+			stick->info = info;
+			pthread_mutex_init(&stick->mutex, NULL);
+			sem_init(&stick->sem_respuesta, 0, 0);
+			stick->respuesta = NULL;
+			stick->conectado = true;
+
+			list_add(lista_memory_stick,stick);
+
+		pthread_mutex_unlock(&mutex_lista_ms);
 
 		t_paquete* paquete_offset = crear_paquete(OFFSET_MEMORY_STICK);
 		agregar_a_paquete(paquete_offset,&offset,sizeof(uint32_t));
 		enviar_paquete(paquete_offset,socket_cliente);
 		eliminar_paquete(paquete_offset);
 
-		pthread_mutex_lock(&mutex_lista_ms);
-			list_add(lista_memory_stick,stick);
-		pthread_mutex_unlock(&mutex_lista_ms);
 
 		t_hueco_libre* huecolibre = malloc(sizeof(t_hueco_libre));
-		huecolibre->id_stick = list_size(lista_huecos_libres);
 		huecolibre->base = offset;
 		huecolibre->tamanio = tamanio;
 
-		if(list_is_empty(lista_huecos_libres)){
-			
-			list_add(lista_huecos_libres,huecolibre);
+		pthread_mutex_lock(&mutex_huecos_libres);
+			huecolibre->id_stick = list_size(lista_huecos_libres);
 
-		}else {
-			t_hueco_libre* ultimo = list_get(lista_huecos_libres,list_size(lista_huecos_libres)-1);
-
-			if(ultimo->base + ultimo->tamanio == offset){
-				ultimo->tamanio += huecolibre->tamanio;
-				//se podría liberar antes el malloc y poner que sume el "tamanio"
-				free(huecolibre);
-			}else {
-
+			if(list_is_empty(lista_huecos_libres)){
+				
 				list_add(lista_huecos_libres,huecolibre);
+
+			}else {
+				t_hueco_libre* ultimo = list_get(lista_huecos_libres,list_size(lista_huecos_libres)-1);
+
+				if(ultimo->base + ultimo->tamanio == offset){
+					ultimo->tamanio += huecolibre->tamanio;
+					//se podría liberar antes el malloc y poner que sume el "tamanio"
+					free(huecolibre);
+				}else {
+
+					list_add(lista_huecos_libres,huecolibre);
+				}
 			}
-		}
+		pthread_mutex_unlock(&mutex_huecos_libres);
 
 		//creo que deberia ver algo con los espacios libres
 		//capaz falten mutex, si otros trabajan con la lista

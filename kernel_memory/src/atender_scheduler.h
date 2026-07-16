@@ -9,7 +9,7 @@ t_contextoEjecucion* crear_contexto_vacio(int pid_nuevo);
 void eliminar_segmento(int pid, int id_segmento);
 bool mismo_seg(void* elemento);
 t_stick_km* buscar_stick(uint32_t dir_fisica);
-uint32_t tamanioMemoriaLibre();
+uint32_t tamanio_memoria_libre();
 t_hueco_libre* seleccionar_hueco(uint32_t tamanio);
 bool traducir_direccion_km(int pid, uint32_t dir_logica, uint32_t tamanio, uint32_t* dir_fisica);
 bool leer_dato(uint32_t dir_fisica, uint32_t tamanio, void* contenido);

@@ -9,7 +9,6 @@ void* atender_cpu(void* args){
 
 	int socket_cliente = cpu->socket_cpu;
 	
-	free(socket);
 	//int* socket_cliente = socket;
 
 	send(socket_cliente, &SEGMENT_MAX_SIZE, sizeof(int), 0);
