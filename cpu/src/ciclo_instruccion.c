@@ -11,7 +11,7 @@ uint32_t tamanio_segmento_max = 0;
 int esperar_procesos_del_scheduler(int socket_scheduler){
     int op_code = recibir_operacion(socket_scheduler);
 
-    while (op_code == FIN_QUANTUM || op_code == 29) {
+    while (op_code == FIN_QUANTUM || op_code == DESALOJO_PRIORIDAD) {
         log_warning(logger_cpu, "Interrupción fantasma purgada.");
         op_code = recibir_operacion(socket_scheduler);
     }
@@ -322,8 +322,8 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
             
             int op_recibido = recibir_operacion(socket_scheduler);
             
-            while (op_recibido == FIN_QUANTUM || op_recibido == 54) {
-                log_warning(logger_cpu, "Llegó FIN_QUANTUM mientras esperaba MUTEX");
+            while (op_recibido == FIN_QUANTUM || op_recibido == DESALOJO_PRIORIDAD) {
+                log_warning(logger_cpu, "Llegó interrupción (%d) mientras esperaba MUTEX", op_recibido);
                 interrupcion_pendiente = true;
                 // Volvemos a leer para agarrar la verdadera respuesta del MUTEX
                 op_recibido = recibir_operacion(socket_scheduler);
@@ -366,8 +366,8 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
 
             mandar_syscall(socket_scheduler, paquete);
             int op_confirmacion = recibir_operacion(socket_scheduler);
-            while (op_confirmacion == FIN_QUANTUM || op_confirmacion == 54) {
-                log_warning(logger_cpu, "Llegó FIN_QUANTUM mientras esperaba MEM_ALLOC");
+            while (op_confirmacion == FIN_QUANTUM || op_confirmacion == DESALOJO_PRIORIDAD) {
+                log_warning(logger_cpu, "Llegó interrupción (%d) mientras esperaba confirmación de memoria", op_confirmacion);
                 interrupcion_pendiente = true;
                 op_confirmacion = recibir_operacion(socket_scheduler);
             }
@@ -400,8 +400,8 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
 
             mandar_syscall(socket_scheduler, paquete);
             int op_confirmacion = recibir_operacion(socket_scheduler);
-            while (op_confirmacion == FIN_QUANTUM || op_confirmacion == 54) {
-                log_warning(logger_cpu, "Llegó FIN_QUANTUM mientras esperaba MEM_ALLOC");
+            while (op_confirmacion == FIN_QUANTUM || op_confirmacion == DESALOJO_PRIORIDAD) {
+                log_warning(logger_cpu, "Llegó interrupción (%d) mientras esperaba confirmación de memoria", op_confirmacion);
                 interrupcion_pendiente = true;
                 op_confirmacion = recibir_operacion(socket_scheduler);
             }
