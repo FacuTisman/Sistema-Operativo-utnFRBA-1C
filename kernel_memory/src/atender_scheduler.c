@@ -19,7 +19,7 @@ void* atender_scheduler(void* socket){
 
 			    char* path_relativo = list_get(datos,1);
 
-				list_destroy_and_destroy_elements(datos,free);
+				
 				
 			    char* path_completo =malloc(strlen(SCRIPTS_BASEPATH)+strlen(path_relativo) + 2);
 			    sprintf(path_completo, "%s/%s",SCRIPTS_BASEPATH,path_relativo);
@@ -28,12 +28,14 @@ void* atender_scheduler(void* socket){
 			    nuevo_proceso->path_instrucciones = path_completo;
 			    nuevo_proceso->contexto = crear_contexto_vacio(*pid);
 			    nuevo_proceso->segmentos_suspendidos = list_create();
-				
+
 			    pthread_mutex_lock(&mutex_procesos);
 			    	list_add(lista_procesos,nuevo_proceso);
 			    pthread_mutex_unlock(&mutex_procesos);
 
-			    log_info(memory_logger,"## PID: %d - Proceso creado", *pid);	
+			    log_info(memory_logger,"## PID: %d - Proceso creado", *pid);
+
+			    list_destroy_and_destroy_elements(datos,free);
 				
 				int ok = 1;
 
