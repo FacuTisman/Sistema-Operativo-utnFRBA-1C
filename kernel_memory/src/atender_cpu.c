@@ -60,28 +60,40 @@ void buscar_instruccion(int socket_cliente) {
     u_int32_t* pc  = list_get(datos, 0);
     int* pid = list_get(datos, 1);
 
+    if (pc == NULL || pid == NULL) {
+        log_error(memory_logger, "Paquete inválido en buscar_instruccion (falta PC o PID)");
+        list_destroy_and_destroy_elements(datos, free);
+        return;
+    }
+
     int valor_pc  = *pc;
     int valor_pid = *pid;
     list_destroy_and_destroy_elements(datos, free);
 
     log_info(memory_logger, "Buscando proceso PID: %d PC: %d", valor_pid, valor_pc);
 
+	// Copiamos el path dentro del lock: así el puntero no puede ser liberado
+	// por un SYSCALL_EXIT concurrente mientras leemos el archivo (que además
+	// duerme INSTRUCTION_DELAY), y no sostenemos el mutex durante la lectura.
 	pthread_mutex_lock(&mutex_procesos);
     	t_proceso* proceso = buscar_proceso(valor_pid);
+    	if (proceso == NULL) {
+    		pthread_mutex_unlock(&mutex_procesos);
+    		log_error(memory_logger, "Proceso NULL para PID %d", valor_pid);
+    		return;
+    	}
+    	if (proceso->path_instrucciones == NULL) {
+    		pthread_mutex_unlock(&mutex_procesos);
+    		log_error(memory_logger, "path_instrucciones es NULL para PID %d", valor_pid);
+    		return;
+    	}
+    	char* path = strdup(proceso->path_instrucciones);
 	pthread_mutex_unlock(&mutex_procesos);
-    if (proceso == NULL) {
-        log_error(memory_logger, "Proceso NULL para PID %d", valor_pid);
-        return;
-    }
-
-    if (proceso->path_instrucciones == NULL) {
-        log_error(memory_logger, "path_instrucciones es NULL para PID %d", valor_pid);
-        return;
-    }
 
 	//leer la instruccion del numero "pc" del archivo
-	char* instruccion = obtener_instruccion(proceso->path_instrucciones, valor_pc);
-	
+	char* instruccion = obtener_instruccion(path, valor_pc);
+	free(path);
+
 	log_info(memory_logger, "## PID: %d - Obtener instrucción: %d - Instrucción: %s",
              valor_pid, valor_pc, instruccion);
 
@@ -103,12 +115,25 @@ void obtener_contexto(int socket_cliente){
 
 	int* pid = list_get(datos,0);
 
+	if (pid == NULL) {
+		log_error(memory_logger, "Paquete inválido en obtener_contexto (sin PID)");
+		list_destroy_and_destroy_elements(datos, free);
+		return;
+	}
+
 	pthread_mutex_lock(&mutex_procesos);
 		t_proceso* proceso = buscar_proceso(*pid);
+		if (proceso == NULL) {
+			pthread_mutex_unlock(&mutex_procesos);
+			log_warning(memory_logger,
+				"Se ignoró obtener contexto. El PID: %d no existe o ya finalizó.", *pid);
+			list_destroy_and_destroy_elements(datos, free);
+			return;
+		}
+		enviar_contexto(proceso->contexto, socket_cliente);
+		log_info(memory_logger, "## PID: %d - Contexto enviado", *pid);
 	pthread_mutex_unlock(&mutex_procesos);
-	enviar_contexto(proceso->contexto, socket_cliente);
 
-	log_info(memory_logger, "## PID: %d - Contexto enviado", *pid);
 	list_destroy_and_destroy_elements(datos, free);
 }
 
