@@ -2,6 +2,7 @@
 #define KERNELMEMORY_SCHEDULER_H
 
 #include "inicializador.h"
+extern pthread_mutex_t mutex_huecos_libres;
 
 void* atender_scheduler(void* scoket);
 int crear_segmento(int pid, int id_segmento,uint32_t tamanio,int socket_scheduler);

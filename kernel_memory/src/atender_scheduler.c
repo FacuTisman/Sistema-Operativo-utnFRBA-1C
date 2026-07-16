@@ -71,7 +71,7 @@ void* atender_scheduler(void* socket){
 					}
 				pthread_mutex_unlock(&mutex_procesos);
 
-				log_info(memory_logger, "## PID: %d - Proceso finalizado", valor_pid);
+				log_info(memory_logger, "## PID: %d - Proceso finalizado", pid);
 				break;
 			}
 			case CREAR_SEGMENTO: {

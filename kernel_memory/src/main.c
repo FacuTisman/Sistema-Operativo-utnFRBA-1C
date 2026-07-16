@@ -3,14 +3,14 @@
 #include "atender_scheduler.h"
 #include "atender_memory_stick.h"
 #include "atender_swap.h"
-
+pthread_mutex_t mutex_huecos_libres=PTHREAD_MUTEX_INITIALIZER;
 int main(int argc, char* argv[]) {
 	
 	if(argc < 2){
 		printf("Uso: %s [archivo config\n]",argv[0]);
 		exit(EXIT_FAILURE);
 	}
-	
+
 	archivo_config = strdup(argv[1]);
 	
 	incializar_logs();

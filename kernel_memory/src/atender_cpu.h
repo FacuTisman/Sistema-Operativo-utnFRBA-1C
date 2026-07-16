@@ -18,6 +18,6 @@ void actualizar_contexto(int socket_cliente);
 char* obtener_instruccion(char* path, int numero_linea);
 t_proceso* buscar_proceso(int pid_buscado);
 void conectar_cpu_con_memory_sticks(int socket_cpu);
-
+void eliminar_cpu(int);
 #endif
 
