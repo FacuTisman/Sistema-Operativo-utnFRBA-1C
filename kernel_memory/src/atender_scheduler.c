@@ -125,25 +125,27 @@ void* atender_scheduler(void* socket){
 				void* contenido = list_get(datos,2);
 				uint32_t* tamanio = list_get(datos,3);
 
-				uint32_t dir_fisica_w;
-				bool ok_trad = traducir_direccion_km(*pid_w, *dir_logica, *tamanio, &dir_fisica_w);
-
-				bool validar = ok_trad && escribir_dato(dir_fisica_w,*tamanio,contenido);
-
-				if(!validar){
-					list_destroy_and_destroy_elements(datos,free);
-					
-					//hay que mandar algo ?
-					break;
+				// Si el proceso está suspendido su memoria vive en el SWAP: escribimos
+				// ahí en vez de intentar traducir contra la tabla de segmentos (vacía).
+				pthread_mutex_lock(&mutex_procesos);
+				t_proceso* proceso_w = buscar_proceso(*pid_w);
+				bool validar;
+				if(proceso_w != NULL && !list_is_empty(proceso_w->segmentos_suspendidos)){
+					validar = escribir_dato_suspendido(proceso_w, *dir_logica, *tamanio, contenido);
+				} else {
+					uint32_t dir_fisica_w;
+					bool ok_trad = traducir_direccion_km(*pid_w, *dir_logica, *tamanio, &dir_fisica_w);
+					validar = ok_trad && escribir_dato(dir_fisica_w,*tamanio,contenido);
 				}
+				pthread_mutex_unlock(&mutex_procesos);
 
-				log_info(memory_logger,"..");
-
+				// Siempre respondemos para no dejar colgado al scheduler (sem_respuesta_km),
+				// incluso ante SEG_FAULT.
+				(void) validar;
 				t_paquete* respuesta =crear_paquete(MEMORIA_ESCRITA);
-				//faltaria enviarle datos ??
 				enviar_paquete(respuesta,socket_scheduler);
 				eliminar_paquete(respuesta);
-				
+
 				list_destroy_and_destroy_elements(datos,free);
 				break;
 			}
@@ -153,26 +155,27 @@ void* atender_scheduler(void* socket){
 				uint32_t* dir_logica = list_get(datos,1);
 				uint32_t* tamanio = list_get(datos,2);
 
-				void* contenido = malloc(*tamanio);
+				void* contenido = calloc(1, *tamanio);
 
-				uint32_t dir_fisica_r;
-				bool ok_trad = traducir_direccion_km(*pid_r, *dir_logica, *tamanio, &dir_fisica_r);
-
-				bool validar = ok_trad && leer_dato(dir_fisica_r,*tamanio,contenido);
-
-				if(!validar){
-					free(contenido);
-					list_destroy_and_destroy_elements(datos,free);
-					break;
+				// Si el proceso está suspendido leemos su copia en el SWAP.
+				pthread_mutex_lock(&mutex_procesos);
+				t_proceso* proceso_r = buscar_proceso(*pid_r);
+				bool validar;
+				if(proceso_r != NULL && !list_is_empty(proceso_r->segmentos_suspendidos)){
+					validar = leer_dato_suspendido(proceso_r, *dir_logica, *tamanio, contenido);
+				} else {
+					uint32_t dir_fisica_r;
+					bool ok_trad = traducir_direccion_km(*pid_r, *dir_logica, *tamanio, &dir_fisica_r);
+					validar = ok_trad && leer_dato(dir_fisica_r,*tamanio,contenido);
 				}
+				pthread_mutex_unlock(&mutex_procesos);
 
-				//capaz esto lo ponga en el switch 
-				log_info(memory_logger, "PID");
-
-				//Esto lo toma el scheduler (falta esto )
+				// Siempre respondemos (ante SEG_FAULT devolvemos el buffer en cero) para
+				// no dejar colgado al scheduler.
+				(void) validar;
 				t_paquete* paquete_respuesta = crear_paquete(MEMORIA_LEIDA);
 				agregar_a_paquete(paquete_respuesta, contenido, *tamanio);
-				enviar_paquete(paquete_respuesta, socket_scheduler); //tengo que cambiar a socket_scheduler
+				enviar_paquete(paquete_respuesta, socket_scheduler);
 				eliminar_paquete(paquete_respuesta);
 
 				free(contenido);
@@ -637,6 +640,98 @@ bool escribir_dato(uint32_t dir_fisica, uint32_t tamanio, void* contenido){
 
 	return true;
 
+}
+
+/* Busca en los segmentos suspendidos (en SWAP) del proceso el t_segmento_swap
+   correspondiente a la dirección lógica y valida límites. Debe llamarse con
+   mutex_procesos tomado. Devuelve NULL ante SEG_FAULT. */
+static t_segmento_swap* resolver_segmento_swap(t_proceso* proceso, uint32_t dir_logica, uint32_t tamanio, uint32_t* offset_out){
+	uint32_t num_segmento = dir_logica / (uint32_t)SEGMENT_MAX_SIZE;
+	uint32_t offset = dir_logica % (uint32_t)SEGMENT_MAX_SIZE;
+
+	t_segmento_swap* seg = NULL;
+	for(int i = 0; i < list_size(proceso->segmentos_suspendidos); i++){
+		t_segmento_swap* s = list_get(proceso->segmentos_suspendidos, i);
+		if(s->id_segmento == (int)num_segmento){
+			seg = s;
+			break;
+		}
+	}
+
+	if(seg == NULL){
+		log_error(memory_logger, "PID: %d - SEG_FAULT - Segmento inexistente: %u", proceso->pid, num_segmento);
+		return NULL;
+	}
+
+	if(offset + tamanio > seg->tamanio){
+		log_error(memory_logger, "PID: %d - SEG_FAULT - Offset: %u - Tamaño: %u - Límite segmento: %u",
+			proceso->pid, offset, tamanio, seg->tamanio);
+		return NULL;
+	}
+
+	*offset_out = offset;
+	return seg;
+}
+
+/* Escribe `tamanio` bytes en la copia en SWAP de un proceso suspendido (read-modify-write
+   bloque a bloque). Debe llamarse con mutex_procesos tomado. */
+bool escribir_dato_suspendido(t_proceso* proceso, uint32_t dir_logica, uint32_t tamanio, void* contenido){
+	uint32_t offset;
+	t_segmento_swap* seg = resolver_segmento_swap(proceso, dir_logica, tamanio, &offset);
+	if(seg == NULL){
+		return false;
+	}
+
+	uint32_t escrito = 0;
+	while(escrito < tamanio){
+		uint32_t pos = offset + escrito;
+		int idx = pos / swap_block_size;
+		uint32_t off_bloque = pos % swap_block_size;
+		uint32_t restante_bloque = swap_block_size - off_bloque;
+		uint32_t en_bloque = (tamanio - escrito) < restante_bloque ? (tamanio - escrito) : restante_bloque;
+
+		void* bloque = leer_bloque_swap(seg->bloques[idx]);
+		if(bloque == NULL){
+			return false;
+		}
+		memcpy((char*)bloque + off_bloque, (char*)contenido + escrito, en_bloque);
+		escribir_bloque_swap(seg->bloques[idx], bloque);
+		free(bloque);
+
+		escrito += en_bloque;
+	}
+
+	return true;
+}
+
+/* Lee `tamanio` bytes desde la copia en SWAP de un proceso suspendido hacia `contenido`.
+   Debe llamarse con mutex_procesos tomado. */
+bool leer_dato_suspendido(t_proceso* proceso, uint32_t dir_logica, uint32_t tamanio, void* contenido){
+	uint32_t offset;
+	t_segmento_swap* seg = resolver_segmento_swap(proceso, dir_logica, tamanio, &offset);
+	if(seg == NULL){
+		return false;
+	}
+
+	uint32_t leido = 0;
+	while(leido < tamanio){
+		uint32_t pos = offset + leido;
+		int idx = pos / swap_block_size;
+		uint32_t off_bloque = pos % swap_block_size;
+		uint32_t restante_bloque = swap_block_size - off_bloque;
+		uint32_t en_bloque = (tamanio - leido) < restante_bloque ? (tamanio - leido) : restante_bloque;
+
+		void* bloque = leer_bloque_swap(seg->bloques[idx]);
+		if(bloque == NULL){
+			return false;
+		}
+		memcpy((char*)contenido + leido, (char*)bloque + off_bloque, en_bloque);
+		free(bloque);
+
+		leido += en_bloque;
+	}
+
+	return true;
 }
 
 /*Compactación

@@ -23,6 +23,8 @@ void marcar_hueco_libre(uint32_t base, uint32_t tamanio);
 int suspender_proceso(int pid);
 int desuspender_proceso(int pid);
 bool proceso_entra_sin_compactar(int pid);
+bool escribir_dato_suspendido(t_proceso* proceso, uint32_t dir_logica, uint32_t tamanio, void* contenido);
+bool leer_dato_suspendido(t_proceso* proceso, uint32_t dir_logica, uint32_t tamanio, void* contenido);
 
 #endif
 
