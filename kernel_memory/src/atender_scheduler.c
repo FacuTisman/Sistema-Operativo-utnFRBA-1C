@@ -56,11 +56,9 @@ void* atender_scheduler(void* socket){
 					t_proceso* proceso = buscar_proceso(pid);
 					
 					if (proceso != NULL) {
-						int i=0;
 						while (!list_is_empty(proceso->contexto->tabla_segmentos)) {
-							t_segmento* seg = list_get(proceso->contexto->tabla_segmentos, i);							
-							eliminar_segmento(pid, seg->id_segmento); 
-							i++;
+							t_segmento* seg = list_get(proceso->contexto->tabla_segmentos, 0);
+							eliminar_segmento(pid, seg->id_segmento);
 						}
 						bool mismo_pid(void* e) { return ((t_proceso*)e)->pid == pid; }
 
@@ -344,6 +342,8 @@ void eliminar_segmento(int pid, int id_segmento){
 	};
 
 	t_segmento* seg = list_remove_by_condition(proceso->contexto->tabla_segmentos, mismo_seg);
+
+	if (seg == NULL) return;
 
 	//marca el espacio del segmento como hueco libre (fusionando con adyacentes)
 	marcar_hueco_libre(seg->base, seg->limite - seg->base);
@@ -705,7 +705,9 @@ void compactar(){
 		list_add (lista_huecos_libres,hueco_libre);
 
 	}
-	
+
+	// los t_segmento* son compartidos/propiedad de las tablas por proceso: solo destruir el contenedor
+	list_destroy(segmentos);
 
 }
 
