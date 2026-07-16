@@ -3,8 +3,11 @@
 
 pthread_mutex_t mutex_lista_ms= PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_lista_cpus=PTHREAD_MUTEX_INITIALIZER;
-void* atender_cpu(void* socket){
-	int socket_cliente = *(int *)socket;
+void* atender_cpu(void* args){
+
+	t_cpu_km* cpu = (t_cpu_km*) args;
+
+	int socket_cliente = cpu->socket_cpu;
 	
 	free(socket);
 	//int* socket_cliente = socket;
@@ -26,17 +29,22 @@ void* atender_cpu(void* socket){
 			actualizar_contexto(socket_cliente);
 			break;
 		
-		case CONEXION_MS:
+		case CONEXION_MS: {
 			t_list* paquete=recibir_paquete(socket_cliente);
 			list_destroy_and_destroy_elements(paquete, free);
 			conectar_cpu_con_memory_sticks(socket_cliente);
 			break;
-		
-		case -1:
+		}
+		case -1: {
 			
-			log_error(memory_logger, "el cliente se desconecto. Terminando servidor");
-			exit(EXIT_FAILURE);
-			break;
+			log_error(memory_logger, "## CPU %d desconectada",cpu->id_cpu);
+			
+			eliminar_cpu(cpu->id_cpu);
+
+			liberar_conexion(socket_cliente);
+			free(cpu);
+			return NULL;
+		}
 		default:
                 log_warning(memory_logger, "Operación desconocida recibida de CPU: %d", cod_op);
                 break;
@@ -148,9 +156,8 @@ char* obtener_instruccion(char* path, int numero_linea){
 	fclose(archivo);
 	free(linea);
 
-	return strdup("exit");;
+	return strdup("exit");
 }
-
 
 t_proceso* buscar_proceso(int pid_buscado){
 	
@@ -179,4 +186,16 @@ void conectar_cpu_con_memory_sticks(int socket_cpu){
 			enviar_info_memory_stick(ms->info,socket_cpu);
 		}
 	pthread_mutex_unlock(&mutex_lista_ms);
+}
+
+void eliminar_cpu(int id_cpu ){
+
+	bool es_esta_cpu(void* elemento){
+		return ((t_cpu_km*)elemento)->id_cpu == id_cpu;		
+	}
+
+	pthread_mutex_lock(&mutex_lista_cpus);
+		list_remove_by_condition(lista_cpus,es_esta_cpu);
+	pthread_mutex_unlock(&mutex_lista_cpus);
+
 }

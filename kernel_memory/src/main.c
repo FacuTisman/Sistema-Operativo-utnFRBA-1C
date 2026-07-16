@@ -56,12 +56,14 @@ void *atender_cliente(void* socket){
 	
 		t_cpu_km* cpu = malloc(sizeof(t_cpu_km));
 		cpu->socket_cpu= socket_cliente;
+		cpu->id_cpu = id_cpu;
 
-		int* socket_para_cpu = malloc(sizeof(int));
-		*socket_para_cpu = socket_cliente;
+		pthread_mutex_lock(&mutex_lista_cpus);
+			list_add(lista_cpus,cpu);
+		pthread_mutex_unlock(&mutex_lista_cpus);
 
 		pthread_t hilo_cpu;
-		pthread_create(&hilo_cpu,NULL,atender_cpu,socket_para_cpu);
+		pthread_create(&hilo_cpu,NULL,atender_cpu,cpu);
 		pthread_detach(hilo_cpu);
 
 		break;

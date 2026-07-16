@@ -5,6 +5,7 @@
 
 typedef struct {
     int socket_cpu;
+    int id_cpu;
 }t_cpu_km;
 
 extern pthread_mutex_t mutex_lista_ms;
