@@ -68,15 +68,15 @@ int check_interrupt(int socket_sc) {
     }
 
     int interrupcion;
-
+    
     if(recv(socket_sc, &interrupcion, sizeof(int), MSG_PEEK | MSG_DONTWAIT) > 0) {
-
+        
         if (interrupcion == FIN_QUANTUM || interrupcion == 54 || interrupcion == COMPACTACION || interrupcion==56 || interrupcion==DESALOJO_PRIORIDAD || interrupcion == 55) {
             recv(socket_sc, &interrupcion, sizeof(int), MSG_DONTWAIT);
             return interrupcion;
         }
-
-        return 0;
+        
+        return 0; 
     }
     return 0; // no había nada, no hay interrupción
 }

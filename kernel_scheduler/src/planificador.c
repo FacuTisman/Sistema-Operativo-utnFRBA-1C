@@ -543,7 +543,7 @@ void* manejar_quantum(void* arg) {
     pthread_mutex_lock(&mutex_cpus);
     if (cpu->estado_ocupacion == 1 && cpu->id_rafaga == ticket_esperado && pid == cpu->pid_ejecutandose) {
         
-        op_code interrupcion = FIN_QUANTUM;
+        op_code interrupcion = FIN_QUANTUM;   
         send(cpu->socket_cpu, &interrupcion, sizeof(int), 0);
     }
     pthread_mutex_unlock(&mutex_cpus);

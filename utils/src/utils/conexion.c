@@ -1,15 +1,5 @@
 #include"conexion.h"
 #include <errno.h>
-#include <netinet/tcp.h>
-
-// Desactiva Nagle en el socket: envía los paquetes chicos de inmediato en lugar de
-// esperar a coalescerlos. El protocolo es request/response con muchos mensajes chicos
-// (un fetch por instrucción), donde Nagle + delayed-ACK agrega latencia por round-trip.
-static void _set_tcp_nodelay(int fd) {
-	int _one = 1;
-	setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &_one, sizeof(_one));
-}
-
 //PARTE CLIENTE
 
 void* serializar_paquete(t_paquete* paquete, int bytes)
@@ -55,8 +45,6 @@ int crear_conexion(char *ip, char* puerto, int handshake)
     }
 
 	freeaddrinfo(server_info);
-
-	_set_tcp_nodelay(socket_cliente); // Nagle off en el lado cliente
 
 	send(socket_cliente, &handshake, sizeof(int), 0); //realiza handshake
 	return socket_cliente;
@@ -190,7 +178,6 @@ int esperar_cliente(int socket_servidor, t_log *logger, char *mensaje)
         log_error(logger, "accept: %s", strerror(errno));
         return -1;
     }
-    _set_tcp_nodelay(socket_cliente); // Nagle off en el lado servidor
     log_info(logger, "%s", mensaje);
     return socket_cliente;
 }
@@ -216,7 +203,7 @@ void* recibir_buffer(int* size, int socket_cliente)
 	if (*size <= 0) { // Si el paquete viene vacío o corrupto
         return NULL;  // Lo atajamos antes de que se rompa el TCP
     }
-
+	
 	buffer = malloc(*size);
 	recv(socket_cliente, buffer, *size, MSG_WAITALL);
 
