@@ -132,11 +132,10 @@ void* atender_cpu(void* cpu_a_atender) {
                     pthread_mutex_unlock(&mutex_conexion_memory);
                 }
                 if (respuesta == 1) {
-                    mandar_confirmacion_a_cpu(cpu);
+                    mandar_confirmacion_a_cpu(cpu, 1);
                 } else {
-                    desalojar_cpu(cpu);
-                    finalizar_proceso(proceso);
-                    log_error(scheduler_logger,"No hubo memoria ni con compactacion"); 
+                    log_error(scheduler_logger,"No hubo memoria ni con compactacion");
+                    finalizar_proceso_por_oom(cpu, proceso);
                 }
                 
                 break;
@@ -156,11 +155,10 @@ void* atender_cpu(void* cpu_a_atender) {
                 list_destroy_and_destroy_elements(paquete,free);
 
                 if(respuesta==1){
-                    mandar_confirmacion_a_cpu(cpu);
+                    mandar_confirmacion_a_cpu(cpu, 1);
                 }else{
                     log_error(scheduler_logger,"Hubo un error al eliminar el segmento");
-                    desalojar_cpu(cpu);
-                    finalizar_proceso(proceso);
+                    finalizar_proceso_por_oom(cpu, proceso);
                 }
                 
                 break;
@@ -358,11 +356,28 @@ void suspender_todos_los_procesos(t_cpu* cpu_solicitante){
     list_destroy(lista_ocupados);
 }
 
-void mandar_confirmacion_a_cpu(t_cpu* cpu){
+void mandar_confirmacion_a_cpu(t_cpu* cpu, int ok){
     t_paquete* paquete=crear_paquete(SYSCALL_MEM_ALLOC);
-    int ok = 1; 
     agregar_a_paquete(paquete, &ok, sizeof(int));
-    
+
     enviar_paquete(paquete, cpu->socket_cpu);
-    eliminar_paquete(paquete);  
+    eliminar_paquete(paquete);
+}
+
+void finalizar_proceso_por_oom(t_cpu* cpu, t_pcb* proceso){
+    // 1. Avisar a la CPU que su proceso se finaliza (ok = 0) ANTES de liberar la CPU,
+    //    para que la respuesta viaje antes de que el despachador pueda mandarle otro proceso.
+    mandar_confirmacion_a_cpu(cpu, 0);
+
+    // 2. Notificar a Memoria para liberar el proceso (igual que EXIT).
+    t_paquete* paquete_fin = crear_paquete(SYSCALL_EXIT);
+    agregar_a_paquete(paquete_fin, &proceso->pid, sizeof(int));
+    pthread_mutex_lock(&mutex_conexion_memory);
+        enviar_paquete(paquete_fin, conexion_memory);
+    pthread_mutex_unlock(&mutex_conexion_memory);
+    eliminar_paquete(paquete_fin);
+
+    // 3. Liberar la CPU y finalizar el proceso en el scheduler.
+    desalojar_cpu(cpu);
+    finalizar_proceso(proceso);
 }

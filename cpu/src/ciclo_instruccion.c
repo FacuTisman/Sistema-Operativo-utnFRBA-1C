@@ -371,24 +371,31 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
                 interrupcion_pendiente = true;
                 op_confirmacion = recibir_operacion(socket_scheduler);
             }
-            t_list* basura_confirmacion = recibir_paquete(socket_scheduler);
-            list_destroy_and_destroy_elements(basura_confirmacion, free);
+            t_list* confirmacion = recibir_paquete(socket_scheduler);
+            int ok = *(int*) list_get(confirmacion, 0);
+            list_destroy_and_destroy_elements(confirmacion, free);
 
+            if (ok == 0) {
+                // El proceso fue finalizado por OOM: no pedimos ni actualizamos contexto.
+                seguir_ejecutando = false;
+                fue_exit = true;
+                break;
+            }
 
             t_contextoEjecucion* con_actualizado = solicitar_contexto(socket_memory, contexto->pid);
-            
+
 
             list_destroy_and_destroy_elements(contexto->tabla_segmentos, free);
-            
+
 
             contexto->tabla_segmentos = con_actualizado->tabla_segmentos;
-            
+
 
             free(con_actualizado);
-            
+
             break;
         }
-        
+
         case MEM_FREE: {
             op_code cod_op = SYSCALL_MEM_FREE;
             
@@ -405,18 +412,25 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
                 interrupcion_pendiente = true;
                 op_confirmacion = recibir_operacion(socket_scheduler);
             }
-            t_list* basura_confirmacion = recibir_paquete(socket_scheduler);
-            list_destroy_and_destroy_elements(basura_confirmacion, free);
+            t_list* confirmacion = recibir_paquete(socket_scheduler);
+            int ok = *(int*) list_get(confirmacion, 0);
+            list_destroy_and_destroy_elements(confirmacion, free);
 
+            if (ok == 0) {
+                // El proceso fue finalizado: no pedimos ni actualizamos contexto.
+                seguir_ejecutando = false;
+                fue_exit = true;
+                break;
+            }
 
             t_contextoEjecucion* con_actualizado = solicitar_contexto(socket_memory, contexto->pid);
-            
+
 
             list_destroy_and_destroy_elements(contexto->tabla_segmentos, free);
-            
+
 
             contexto->tabla_segmentos = con_actualizado->tabla_segmentos;
-            
+
 
             free(con_actualizado);
 
