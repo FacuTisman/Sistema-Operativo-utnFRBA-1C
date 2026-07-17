@@ -20,7 +20,6 @@ void* atender_scheduler(void* socket){
 			    char* path_relativo = list_get(datos,1);
 
 				
-				
 			    char* path_completo =malloc(strlen(SCRIPTS_BASEPATH)+strlen(path_relativo) + 2);
 			    sprintf(path_completo, "%s/%s",SCRIPTS_BASEPATH,path_relativo);
 				t_proceso* nuevo_proceso = malloc(sizeof(t_proceso));
@@ -82,7 +81,7 @@ void* atender_scheduler(void* socket){
 				uint32_t* tamanio = list_get(datos, 1);
 				int* pid = list_get(datos,2);
 				
-				//mas jaja, falta crearlo  
+
 				int resultado = crear_segmento(*pid, *id_segmento,*tamanio,socket_scheduler);
 
 				list_destroy_and_destroy_elements(datos,free);
@@ -100,13 +99,10 @@ void* atender_scheduler(void* socket){
 				
 				int* id_seg = list_get(datos,0);
 				int* pid = list_get(datos,1);
-				
-
 
 				eliminar_segmento(*pid,*id_seg);
 
 				list_destroy_and_destroy_elements(datos, free);
-				
 				
 				int ok = 1; 
                 t_paquete* respuesta = crear_paquete(RESPUESTA_ELIMINAR_SEGMENTO);
@@ -231,7 +227,6 @@ void* atender_scheduler(void* socket){
 				compactar();
 				
 				usleep(COMPACTION_DELAY*1000);
-				log_info(memory_logger,"LE GANAMOS A EGIPTO ESTA LOCURAAAAAAAAA");
 				t_paquete* paquete_respuesta = crear_paquete(COMPACTACION_FINALIZADA);
 				int ok = 1; 
    				agregar_a_paquete(paquete_respuesta, &ok, sizeof(int));
@@ -250,7 +245,7 @@ void* atender_scheduler(void* socket){
 				break;
 			default:
                 log_warning(memory_logger, "Operación desconocida recibida de SCHEDULER: %d", cod_op);
-                break;
+					break;
 		}
 	}
 
@@ -282,10 +277,10 @@ int crear_segmento(int pid, int id_segmento, uint32_t tamanio,int socket_schedul
 
 	if (huecoLibre == NULL) {
         if(memoria_libre >= tamanio) {
-            log_info(memory_logger, "Sin espacio contiguo, solicitar compactacion");
+            log_info(memory_logger, "## Memoria sin espacio contiguo, solicitar compactacion");
             return 2; // 2 significa COMPACTAR
         } else {
-            log_info(memory_logger, "Out Of Memory absoluto");
+            log_info(memory_logger, "## Out Of Memory absoluto");
             return 0; // 0 significa ERROR/OOM
         }
     }
@@ -344,14 +339,19 @@ void eliminar_segmento(int pid, int id_segmento){
 		return ((t_segmento*)elemento)->id_segmento == id_segmento;
 	};
 
-	t_segmento* seg = list_remove_by_condition(proceso->contexto->tabla_segmentos, mismo_seg);
+	pthread_mutex_lock(&mutex_segmento);
+
+		t_segmento* seg = list_remove_by_condition(proceso->contexto->tabla_segmentos, mismo_seg);
+
+	pthread_mutex_unlock(&mutex_segmento);
+
+	free(seg);
 
 	if (seg == NULL) return;
 
 	//marca el espacio del segmento como hueco libre (fusionando con adyacentes)
 	marcar_hueco_libre(seg->base, seg->limite - seg->base);
 
-	free(seg);
 
 }
 
@@ -398,17 +398,17 @@ void marcar_hueco_libre(uint32_t base, uint32_t tamanio){
 		hueco_izq->tamanio += (hueco_libre->tamanio + hueco_der->tamanio);
 		bool mismo_der(void* elemento){ return elemento == hueco_der; }
 		list_remove_and_destroy_by_condition(lista_huecos_libres, mismo_der, free);
-		free(hueco_libre);
+
 	}else if(hueco_izq != NULL){
 		hueco_izq->tamanio += hueco_libre->tamanio;
-		free(hueco_libre);
 	}else if(hueco_der != NULL){
 		hueco_der->base = hueco_libre->base;
 		hueco_der->tamanio += hueco_libre->tamanio;
-		free(hueco_libre);
 	}else{
 		list_add(lista_huecos_libres, hueco_libre);
 	}
+
+	free(hueco_libre);
 }
 
 t_stick_km* buscar_stick(uint32_t dir_fisica){
@@ -418,7 +418,7 @@ t_stick_km* buscar_stick(uint32_t dir_fisica){
 
 		t_stick_km* stick=list_get(lista_memory_stick,i);
 
-		if(dir_fisica>= stick->info->offset_base && dir_fisica < stick->info->offset_base + stick->info->tamanio){
+		if(dir_fisica>= stick->info->base && dir_fisica < stick->info->base + stick->info->tamanio){
 			pthread_mutex_unlock(&mutex_lista_ms);
 			return stick;
 		}
@@ -546,7 +546,7 @@ bool leer_dato(uint32_t dir_fisica, uint32_t tamanio, void* contenido){
 			return false;
 		}
 
-		uint32_t disponible_stick = (stick->info->offset_base + stick->info->tamanio) - (dir_fisica + leido);
+		uint32_t disponible_stick = (stick->info->base + stick->info->tamanio) - (dir_fisica + leido);
 
 		uint32_t leer = (tamanio-leido) < disponible_stick ? (tamanio-leido) : disponible_stick;
 
@@ -608,7 +608,7 @@ bool escribir_dato(uint32_t dir_fisica, uint32_t tamanio, void* contenido){
             return false;
         }
 
-		uint32_t disponible_stick = (stick->info->offset_base + stick->info->tamanio) - (dir_fisica + escrito);
+		uint32_t disponible_stick = (stick->info->base + stick->info->tamanio) - (dir_fisica + escrito);
 
 		uint32_t escribir = (tamanio-escrito) < disponible_stick ? (tamanio-escrito) : disponible_stick;
 
@@ -790,7 +790,6 @@ void compactar(){
 
 	lista_huecos_libres = list_create();
 
-
 	if(tamanio_memoria_total > 0){
 		t_hueco_libre* hueco_libre = malloc(sizeof(t_hueco_libre));
 
@@ -799,6 +798,8 @@ void compactar(){
 		hueco_libre->id_stick = list_size(lista_huecos_libres);
 		list_add (lista_huecos_libres,hueco_libre);
 
+		free(hueco_libre);
+
 	}
 
 	// los t_segmento* son compartidos/propiedad de las tablas por proceso: solo destruir el contenedor
@@ -806,16 +807,16 @@ void compactar(){
 
 }
 
+
+
 void mover_segmento(t_segmento* segmento, uint32_t nueva_base, uint32_t tamanio_segmento){
 
 	void* contenido = malloc(tamanio_segmento);
 
 	//leer datos
 	leer_dato(segmento->base, tamanio_segmento,contenido);
-
 	//modificar datos
 	escribir_dato(nueva_base, tamanio_segmento,contenido);
-
 	segmento->base = nueva_base;
 	segmento->limite = nueva_base + tamanio_segmento;
 

@@ -72,42 +72,41 @@ void *atender_cliente(void* socket){
 
 		uint32_t tamanio;
 
+		int ip_len,puerto_len;
+
 		// Recibir puerto
-		int puerto_len;
 		recv(socket_cliente, &puerto_len, sizeof(int), MSG_WAITALL);
 		info->puerto = malloc(puerto_len);
-		recv(socket_cliente, info->puerto, puerto_len, MSG_WAITALL);
 
 		// Recibir IP
-		int ip_len;
+
 		recv(socket_cliente, &ip_len, sizeof(int), MSG_WAITALL);
 		info->ip = malloc(ip_len);
-
-		recv(socket_cliente, info->ip, ip_len, MSG_WAITALL);
 
 		//recibe tamanio
 		recv(socket_cliente, &tamanio, sizeof(uint32_t), MSG_WAITALL);
 
-		//tamanioMax +=tamanio;
-
-		uint32_t offset;
+		uint32_t base;
 
 		pthread_mutex_lock(&mutex_lista_ms);
 
-			offset =0;
+			base =0;
 
 			if(list_size(lista_memory_stick) >0){
 				t_stick_km* ultimo = list_get(lista_memory_stick,list_size(lista_memory_stick)-1);
 
-				offset= ultimo->info->offset_base+ultimo->info->tamanio;
+				base= ultimo->info->base+ultimo->info->tamanio;
 			}
 
-			info->id = list_size(lista_memory_stick);
+			info->id = contador_id_ms++;
 			info->socket = socket_cliente;
-			info->offset_base = offset;
+			info->base = base;
 			info->tamanio = tamanio;
 
-			// Wrapper local del KM con las primitivas de sincronización
+			recv(socket_cliente, info->puerto, puerto_len, MSG_WAITALL);
+			recv(socket_cliente, info->ip, ip_len, MSG_WAITALL);
+
+			// Wrapper local del KM con las primitivas de sincronización //deberia ser asi ?
 			t_stick_km* stick = malloc(sizeof(t_stick_km));
 			stick->info = info;
 			pthread_mutex_init(&stick->mutex, NULL);
@@ -119,14 +118,15 @@ void *atender_cliente(void* socket){
 
 		pthread_mutex_unlock(&mutex_lista_ms);
 
+		free(info);
+
 		t_paquete* paquete_offset = crear_paquete(OFFSET_MEMORY_STICK);
-		agregar_a_paquete(paquete_offset,&offset,sizeof(uint32_t));
+		agregar_a_paquete(paquete_offset,&base,sizeof(uint32_t));
 		enviar_paquete(paquete_offset,socket_cliente);
 		eliminar_paquete(paquete_offset);
 
-
 		t_hueco_libre* huecolibre = malloc(sizeof(t_hueco_libre));
-		huecolibre->base = offset;
+		huecolibre->base = base;
 		huecolibre->tamanio = tamanio;
 
 		pthread_mutex_lock(&mutex_huecos_libres);
@@ -139,23 +139,19 @@ void *atender_cliente(void* socket){
 			}else {
 				t_hueco_libre* ultimo = list_get(lista_huecos_libres,list_size(lista_huecos_libres)-1);
 
-				if(ultimo->base + ultimo->tamanio == offset){
+				if(ultimo->base + ultimo->tamanio == base){
 					ultimo->tamanio += huecolibre->tamanio;
-					//se podría liberar antes el malloc y poner que sume el "tamanio"
-					free(huecolibre);
 				}else {
-
 					list_add(lista_huecos_libres,huecolibre);
 				}
 			}
+			
+			free(huecolibre);
 		pthread_mutex_unlock(&mutex_huecos_libres);
-
-		//creo que deberia ver algo con los espacios libres
-		//capaz falten mutex, si otros trabajan con la lista
 
 		log_info(memory_logger,"## Memory Stick de %d bytes Conectada",tamanio);
 					
-		//me falta notificar al scheduler, lo hago mas tarde
+		//me falta notificar al scheduler
 
 		//notifico a los cpus			
 		pthread_mutex_lock(&mutex_lista_cpus);
@@ -167,6 +163,10 @@ void *atender_cliente(void* socket){
 			}
 
 		pthread_mutex_unlock(&mutex_lista_cpus);
+
+		free(stick);
+		free(info);
+
 
 		if(socket_scheduler_global != -1){
 			t_paquete* notificar_scheduler = crear_paquete(AGREGO_MEMORIA);

@@ -9,8 +9,10 @@ char* LOG_LEVEL;
 int server_kernel_memory;
 int socket_scheduler_global = -1;
 char* SCRIPTS_BASEPATH;
+int contador_id_ms = 0;
 
 pthread_mutex_t  mutex_procesos= PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_segmento;
 
 t_list* lista_memory_stick=NULL;
 t_list* lista_huecos_libres=NULL;

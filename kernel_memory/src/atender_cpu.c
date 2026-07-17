@@ -141,19 +141,18 @@ void actualizar_contexto(int socket_cliente){
 	t_contextoEjecucion* contexto_nuevo= recibir_contexto(socket_cliente);
 
 	pthread_mutex_lock(&mutex_procesos);
-    t_proceso* proceso1 = buscar_proceso(contexto_nuevo->pid);
-    
-    // 🛡️ BARRERA DE SEGURIDAD: Solo actualiza si el proceso sigue vivo
-    if (proceso1 != NULL) {
-        memcpy(proceso1->contexto, contexto_nuevo, sizeof(t_contextoEjecucion));
-        log_info(memory_logger,"## PID: %d - Contexto actualizado", contexto_nuevo->pid);
-    } else {
-        log_warning(memory_logger,"Se ignoró actualización de contexto. El PID: %d ya finalizó.", contexto_nuevo->pid);
-    }
+		t_proceso* proceso = buscar_proceso(contexto_nuevo->pid);
+		
+		// 🛡️ BARRERA DE SEGURIDAD: Solo actualiza si el proceso sigue vivo
+		if (proceso != NULL) {
+			memcpy(proceso->contexto, contexto_nuevo, sizeof(t_contextoEjecucion));
+			log_info(memory_logger,"## PID: %d - Contexto actualizado", contexto_nuevo->pid);
+		} else {
+			log_warning(memory_logger,"## PID: %d - Finalizó. Se ignoró actualización de contexto.", contexto_nuevo->pid);
+		}
     pthread_mutex_unlock(&mutex_procesos);
 
-	log_info(memory_logger,"## PID: %d - Contexto actualizado", contexto_nuevo->pid);
-	
+	free(contexto_nuevo);
 }
 
 char* obtener_instruccion(char* path, int numero_linea){
