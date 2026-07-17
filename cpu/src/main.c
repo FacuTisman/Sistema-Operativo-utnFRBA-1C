@@ -6,6 +6,8 @@ void* atender_pedidos_km(void*);
 pthread_mutex_t mutex_lista_ms = PTHREAD_MUTEX_INITIALIZER;
 
 
+
+
 int main(int argc, char* argv[]) {
 
     if(argc < 3) {
@@ -20,7 +22,9 @@ int main(int argc, char* argv[]) {
 
     logger_cpu = log_create("cpu.log","CPU_LOGGER",1,LOG_LEVEL_INFO);
 
-    t_config* config= config_create(argv[1]);
+    char* archivo_config = strdup(argv[1]);
+
+    t_config* config= config_create(archivo_config);
 
     //conexion 1 scheduler
     char* ip_scheduler =config_get_string_value(config,"IP_SCHEDULER");
