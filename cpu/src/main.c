@@ -14,14 +14,13 @@ int main(int argc, char* argv[]) {
     }
     
     lista_memory_sticks=list_create();
-	char* archivo_config = strdup(argv[1]);
     int id_cpu = atoi(argv[2]);
 
     id_cpu_global=id_cpu;
 
     logger_cpu = log_create("cpu.log","CPU_LOGGER",1,LOG_LEVEL_INFO);
-    
-    t_config* config= config_create(archivo_config);
+
+    t_config* config= config_create(argv[1]);
 
     //conexion 1 scheduler
     char* ip_scheduler =config_get_string_value(config,"IP_SCHEDULER");
@@ -50,6 +49,8 @@ int main(int argc, char* argv[]) {
         t_contextoEjecucion* contexto= solicitar_contexto(conexion_memory, pid);
 
         ejecutar_ciclo_instruccion(contexto,pid, conexion_memory,conexion_scheduler);
+
+        destruir_contexto(contexto);
     }
     return 0;
 }
