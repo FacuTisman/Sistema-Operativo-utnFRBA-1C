@@ -33,26 +33,10 @@ int main(int argc, char* argv[]) {
     ip_scheduler = config_get_string_value(config,"IP_SCHEDULER");
     puerto_scheduler= config_get_string_value(config,"PUERTO_SCHEDULER");
     
-    // Reintento acotado: el Scheduler puede vivir en otra VM y tardar en levantar.
-    int max_intentos = config_has_property(config, "INTENTOS_CONEXION")
-        ? config_get_int_value(config, "INTENTOS_CONEXION") : 30;
-    int retardo_ms = config_has_property(config, "RETARDO_CONEXION_MS")
-        ? config_get_int_value(config, "RETARDO_CONEXION_MS") : 1000;
-
-    int intentos = 0;
-    conexion_scheduler = crear_conexion(ip_scheduler, puerto_scheduler, IO);
-    while (conexion_scheduler == -1 && intentos < max_intentos) {
-        intentos++;
-        log_warning(logger,
-            "Scheduler no disponible. Reintentando en %d ms (intento %d/%d)...",
-            retardo_ms, intentos, max_intentos);
-        usleep(retardo_ms * 1000);
-        conexion_scheduler = crear_conexion(ip_scheduler, puerto_scheduler, IO);
-    }
-
+    conexion_scheduler = crear_conexion(ip_scheduler,puerto_scheduler,IO);
+    
     if(conexion_scheduler == -1) {
-        log_error(logger,
-            "Abortando: el Scheduler no está disponible tras %d intentos.", max_intentos);
+        log_error(logger, "Abortando: El Scheduler no está disponible.");
         return EXIT_FAILURE; // Cortamos el programa acá
     }
 

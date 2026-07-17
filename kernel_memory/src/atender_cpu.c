@@ -41,9 +41,7 @@ void* atender_cpu(void* args){
 			eliminar_cpu(cpu->id_cpu);
 
 			liberar_conexion(socket_cliente);
-
 			free(cpu);
-			
 			return NULL;
 		}
 		default:
