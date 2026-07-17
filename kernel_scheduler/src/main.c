@@ -17,7 +17,7 @@ int main(int argc, char* argv[]) {
     char* log_level_str = config_get_string_value(scheduler_config,"LOG_LEVEL");
     scheduler_logger = log_create("kernel_scheduler.log","KERNEL_SCHEDULER_LOGGER",1,log_level_from_string(log_level_str));
 
-// PARTE CLIENTE (cliente de Kernel)
+// PARTE CLIENTE (cliente del memory)
 
     ip_memory = config_get_string_value(scheduler_config,"IP_MEMORY");
     puerto_kernel_memory = config_get_string_value(scheduler_config,"PUERTO_MEMORY");
@@ -39,8 +39,6 @@ int main(int argc, char* argv[]) {
     server_kernel_scheduler= iniciar_servidor(scheduler_logger,puerto_escucha,"Scheduler conectado");
 
     // Servidor
-
-
 
 	while (1) {
 		int socket_cliente = esperar_cliente(server_kernel_scheduler,scheduler_logger,"Se conecto un cliente");

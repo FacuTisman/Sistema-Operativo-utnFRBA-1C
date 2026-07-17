@@ -911,6 +911,51 @@ void finalizar_proceso(t_pcb* proceso_a_terminar){
     sem_post(&sem_se_aniadio_memoria);
 }
 
+static void log_y_liberar_pcb_bsod(t_pcb* proceso){
+    if(proceso == NULL) return;
+    log_info(scheduler_logger,"## (%d) finalizó su ejecución con motivo de BSOD", proceso->pid);
+    free(proceso->path_instrucciones);
+    free(proceso);
+}
+
+static void drenar_cola_bsod(t_queue* cola, pthread_mutex_t* mutex){
+    if(cola == NULL) return;
+    pthread_mutex_lock(mutex);
+        while(!queue_is_empty(cola)){
+            log_y_liberar_pcb_bsod(queue_pop(cola));
+        }
+    pthread_mutex_unlock(mutex);
+}
+
+static void drenar_lista_bsod(t_list* lista, pthread_mutex_t* mutex){
+    if(lista == NULL) return;
+    pthread_mutex_lock(mutex);
+        while(!list_is_empty(lista)){
+            log_y_liberar_pcb_bsod(list_remove(lista, 0));
+        }
+    pthread_mutex_unlock(mutex);
+}
+
+// Ante un BSOD se deben finalizar TODOS los procesos, sin importar su estado
+// (NEW, READY, RUNNING, BLOCKED, SUSP. BLOCKED y SUSP. READY).
+void finalizar_todos_los_procesos_bsod(){
+    drenar_cola_bsod(cola_new, &mutex_new);
+
+    drenar_cola_bsod(cola_ready, &mutex_ready);
+    if(array_cmn != NULL){
+        for(int i = 0; i < cantidad_colas; i++){
+            drenar_cola_bsod(array_cmn[i], &array_mutex_cmn[i]);
+        }
+    }
+
+    drenar_lista_bsod(lista_running, &mutex_running);
+
+    drenar_lista_bsod(lista_blocked, &mutex_block);
+    drenar_cola_bsod(cola_entrada_blocked, &mutex_entrada_blocked);
+    drenar_cola_bsod(cola_blocked_susp, &mutex_block_susp);
+    drenar_cola_bsod(cola_ready_susp, &mutex_ready_susp);
+}
+
 void remover_proceso(t_pcb* proceso_a_remover, t_list* lista){
     
         int pid_a_remover = proceso_a_remover->pid;

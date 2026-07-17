@@ -124,6 +124,7 @@ void syscall_mutex_unlock(t_pcb* proceso, char* nombre);
 t_pcb* buscar_proceso_por_pid(int);
 void remover_proceso(t_pcb*,t_list*);
 void finalizar_proceso(t_pcb* proceso);
+void finalizar_todos_los_procesos_bsod();
 bool comparar_nombre_mutex();
 bool mayor_prioridad(void* elemento1, void* elemento2);
 void intentar_desalojar_proceso(t_pcb* proceso_corriendo);
