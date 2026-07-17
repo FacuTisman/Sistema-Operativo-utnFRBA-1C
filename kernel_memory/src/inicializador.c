@@ -9,7 +9,6 @@ char* LOG_LEVEL;
 int server_kernel_memory;
 int socket_scheduler_global = -1;
 char* SCRIPTS_BASEPATH;
-int contador_ms;
 
 pthread_mutex_t  mutex_procesos= PTHREAD_MUTEX_INITIALIZER;
 

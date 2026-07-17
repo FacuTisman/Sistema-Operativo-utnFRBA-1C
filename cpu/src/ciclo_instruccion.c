@@ -546,13 +546,6 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
     string_array_destroy(partes);
 }
 
-void destruir_contexto(t_contextoEjecucion* contexto){
-    if(contexto == NULL) return;
-    if(contexto->tabla_segmentos != NULL)
-        list_destroy_and_destroy_elements(contexto->tabla_segmentos, free);
-    free(contexto);
-}
-
 void enviar_a_scheduler(int pid, op_code interrupcion, int socket_scheduler){
     t_paquete* paquete_con_pid = crear_paquete(interrupcion);
     agregar_a_paquete(paquete_con_pid,&pid, sizeof(int));
