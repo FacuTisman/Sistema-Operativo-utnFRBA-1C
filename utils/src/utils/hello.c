@@ -137,7 +137,7 @@ void enviar_info_memory_stick(t_memory_stick* memory_stick, int socket){
 	t_paquete* paquete_stick = crear_paquete(CONEXION_MS);
 	agregar_a_paquete(paquete_stick,&memory_stick->id,sizeof(int));
 	agregar_a_paquete(paquete_stick,&memory_stick->tamanio,sizeof(uint32_t));
-	agregar_a_paquete(paquete_stick,&memory_stick->base,sizeof(uint32_t));
+	agregar_a_paquete(paquete_stick,&memory_stick->offset_base,sizeof(uint32_t));
 	agregar_a_paquete(paquete_stick,memory_stick->puerto,strlen(memory_stick->puerto)+1);
 	agregar_a_paquete(paquete_stick, memory_stick->ip, strlen(memory_stick->ip) + 1);
 	
@@ -157,7 +157,7 @@ t_memory_stick* recibir_info_memory_stick(int socket){
 	
 	stick->id = *id;
 	stick->tamanio = *tamanio;
-	stick->base= *offset_base;
+	stick->offset_base= *offset_base;
 	stick->puerto = strdup(puerto);
 	stick->ip = strdup(ip);
 	stick->socket = -1;

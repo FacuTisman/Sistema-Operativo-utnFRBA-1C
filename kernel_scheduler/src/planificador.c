@@ -778,11 +778,11 @@ t_cpu* buscar_cpu_menos_prioritaria(t_list* cpus_ocupadas) {
     int    min_prio    = -1; 
 
     for (int i = 0; i < list_size(cpus_ocupadas); i++) {
-        t_cpu* cpu = list_get(cpus_ocupadas, i);
-        t_pcb* proc = buscar_proceso_por_pid(cpu->pid_ejecutandose);
+        t_cpu* cpu = list_get(cpus_ocupadas, i); //agarra la cpu
+        t_pcb* proc = buscar_proceso_por_pid(cpu->pid_ejecutandose); //agarra el pid de su proceso
         if (proc == NULL) continue;
 
-        if (proc->prioridad_actual > min_prio) {
+        if (proc->prioridad_actual > min_prio) { //si su prioridad es mayor a la mayor hasta el momento, pasa a ser la cpu victima
             min_prio   = proc->prioridad_actual;
             cpu_victima = cpu;
         }

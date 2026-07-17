@@ -754,7 +754,7 @@ t_memory_stick* buscar_stick_por_dir(uint32_t dir_fisica) {
     pthread_mutex_lock(&mutex_lista_ms); // CANDADO SOLO ACÁ
     for(int i = 0; i < list_size(lista_memory_sticks); i++) {
         t_memory_stick* ms = list_get(lista_memory_sticks, i);
-        if(dir_fisica >= ms->base && dir_fisica < (ms->base + ms->tamanio)) {
+        if(dir_fisica >= ms->offset_base && dir_fisica < (ms->offset_base + ms->tamanio)) {
             stick_encontrado = ms;
             break;
         }
@@ -779,7 +779,7 @@ void* leer_de_sticks_responsables(uint32_t dir_fisica, uint32_t tam_registro) {
         }
 
         uint32_t bytes_restantes = tam_registro - bytes_obtenidos;
-        uint32_t bytes_disponibles = (stick->base + stick->tamanio) - dir_actual;
+        uint32_t bytes_disponibles = (stick->offset_base + stick->tamanio) - dir_actual;
         uint32_t bytes_a_pedir = bytes_restantes < bytes_disponibles ? bytes_restantes : bytes_disponibles;
 
         // send/recv sin el mutex tomado
@@ -818,7 +818,7 @@ bool escribir_en_sticks_responsables(uint32_t dir_fisica, uint32_t tam_registro,
         }
 
         uint32_t bytes_restantes = tam_registro - bytes_escritos;
-        uint32_t bytes_disponibles = (stick->base + stick->tamanio) - dir_actual;
+        uint32_t bytes_disponibles = (stick->offset_base + stick->tamanio) - dir_actual;
 
         uint32_t bytes_a_escribir;
         if (bytes_restantes < bytes_disponibles) {

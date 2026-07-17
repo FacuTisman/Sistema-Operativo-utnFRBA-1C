@@ -14,8 +14,6 @@ extern char* LOG_LEVEL;
 extern char* SCRIPTS_BASEPATH;
 extern t_list* lista_procesos;
 extern pthread_mutex_t  mutex_procesos;
-extern pthread_mutex_t mutex_segmento;
-extern int contador_id_ms;
 
 typedef struct{
     int id_segmento;

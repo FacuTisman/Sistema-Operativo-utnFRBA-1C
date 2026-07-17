@@ -60,7 +60,7 @@ typedef struct {
     int id;
     int socket;
     uint32_t tamanio;
-    uint32_t base;
+    uint32_t offset_base;
     char* puerto;
     char* ip;
 }t_memory_stick;
