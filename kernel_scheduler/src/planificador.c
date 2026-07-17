@@ -228,6 +228,18 @@ int calcular_numero_colas(char** algoritmos_colas){
 
     return cantidad_colas;
 }
+
+// Las prioridades comienzan en 0. En CMN el rango valido es [0, cantidad_colas-1],
+// definido por QUEUES_ALGORITHMS en el archivo de configuracion. Un proceso con
+// prioridad fuera de rango no se debe planificar.
+bool prioridad_valida(int prioridad){
+    if(prioridad < 0)
+        return false;
+    if(algoritmo_actual != NULL && strcmp(algoritmo_actual, "CMN") == 0)
+        return prioridad < cantidad_colas;
+    return true;
+}
+
 void inicializar_planificadores(void){
     cola_new          = queue_create();
     cola_ready        = queue_create();
@@ -459,7 +471,7 @@ void* manejar_susp_ready(void* arg){
 
 void recorrer_cola_por_prioridad(){
 
-    int cant = cantidad_prioridades(cola_ready_susp);
+    int cant = cantidad_prioridades(cola_ready_susp); //prioridad maxima
 
     for(int prioridad = 0; prioridad <= cant; prioridad++){
     int cantidad = queue_size(cola_ready_susp); //va cambiando porque en cada for voy sacando procesos de susp_ready 
@@ -829,7 +841,7 @@ t_pcb* seleccionar_proceso(char* algoritmo)
 t_pcb* seleccionar_proceso_cmn(){
 
     
-        for(int i = 0; i < cantidad_colas; i ++){
+    for(int i = 0; i < cantidad_colas; i ++){
         
         pthread_mutex_lock(&array_mutex_cmn[i]);
             if(!queue_is_empty(array_cmn[i])) {

@@ -44,7 +44,8 @@ extern t_list* lista_cpus;
 extern sem_t sem_hay_proceso_en_ready;
 extern char* algoritmo_actual;      
 extern char* flag_desalojo;  
-extern int quantum_ms;     
+extern int quantum_ms;
+extern int cantidad_colas;
 extern int suspension_timeout;
 
 extern t_list* lista_tipos_io;
@@ -53,6 +54,7 @@ extern pthread_mutex_t mutex_lista_tipos;
 void manejar_io(t_pcb* proceso, char* tipo_io, uint32_t arg1, uint32_t arg2);
 void* hilo_atender_io(void* arg);
 int calcular_numero_colas(char**);
+bool prioridad_valida(int prioridad);
 void* planificador_corto_plazo();
 t_pcb* seleccionar_proceso(char* algoritmo);
 t_cpu* obtener_cpu_libre(void);

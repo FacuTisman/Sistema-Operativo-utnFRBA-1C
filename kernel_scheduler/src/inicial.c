@@ -20,6 +20,14 @@ sem_t sem_compactacion;
 sem_t respuesta_compactacion_cpu;
 
 void crear_proceso(char* path, int prioridad){
+    // No se planifican procesos con prioridad fuera del rango definido en la config
+    if(!prioridad_valida(prioridad)){
+        log_error(scheduler_logger,
+            "No se crea el proceso (path: %s): prioridad %d fuera del rango valido definido en la configuracion",
+            path, prioridad);
+        return;
+    }
+
     t_pcb* proceso= malloc(sizeof(t_pcb));
     proceso->pid= asignar_pid();
     proceso->path_instrucciones=strdup(path); //direccion archivo pseudocodigo
