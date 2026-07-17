@@ -57,6 +57,7 @@ int main(int argc, char* argv[]) {
 
 void *atender_cliente(void* socket){
 	int socket_cliente = *(int*) socket;
+	free(socket); // el puntero fue malloc'd en main y ya no se usa
 
 	int cod_op_handshake = recibir_operacion(socket_cliente);
 
@@ -114,6 +115,8 @@ void *atender_cliente(void* socket){
             pthread_t hilo_io;
             pthread_create(&hilo_io, NULL, hilo_atender_io, (void*)io_nueva);
             pthread_detach(hilo_io);
+
+            free(tipo_io); // recibir_string devuelve heap; ya se duplicó en manager/io_nueva
             break;
         }
 			

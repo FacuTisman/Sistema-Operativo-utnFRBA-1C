@@ -416,12 +416,22 @@ void* hilo_tiempo_en_blocked(void* arg){
     
     t_pcb* proceso = (t_pcb*) arg;
     int cant_bloqueos = proceso->cantidad_bloqueos;
-    
+
     usleep(suspension_timeout * 1000);
-    
+
+    // Mientras dormíamos, el proceso pudo desbloquearse, ejecutar y finalizar
+    // (finalizar_proceso hace free del PCB). Antes de tocarlo, validamos bajo
+    // mutex_block que siga vivo y en lista_blocked; si salió de BLOCKED ya fue
+    // removido de la lista, así que NO desreferenciamos un puntero liberado.
+    bool sigue_bloqueado(void* elemento) {
+        return elemento == proceso;
+    }
+
     bool debe_suspender = false;
     pthread_mutex_lock(&mutex_block);
-    if(proceso-> estado == BLOCKED && cant_bloqueos == proceso->cantidad_bloqueos){
+    if(list_find(lista_blocked, sigue_bloqueado) != NULL
+       && proceso->estado == BLOCKED
+       && cant_bloqueos == proceso->cantidad_bloqueos){
         debe_suspender = true;
     }
     pthread_mutex_unlock(&mutex_block);
