@@ -236,7 +236,7 @@ void* atender_cpu(void* cpu_a_atender) {
 
                 break;
             }
-            case FIN_QUANTUM: {
+            case FIN_QUANTUM: { //la CPU nos responde diciendo mira este es mi proceso corriendo (nos pasa el pid)
                 t_list* datos = recibir_paquete(cpu->socket_cpu);                
                 int* pid = list_get(datos,0);
                 int pid_que_llega = *pid;

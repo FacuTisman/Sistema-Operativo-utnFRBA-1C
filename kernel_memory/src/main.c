@@ -72,23 +72,7 @@ void *atender_cliente(void* socket){
 
 		uint32_t tamanio;
 
-		// Recibir puerto
-		int puerto_len;
-		recv(socket_cliente, &puerto_len, sizeof(int), MSG_WAITALL);
-		info->puerto = malloc(puerto_len);
-		recv(socket_cliente, info->puerto, puerto_len, MSG_WAITALL);
-
-		// Recibir IP
-		int ip_len;
-		recv(socket_cliente, &ip_len, sizeof(int), MSG_WAITALL);
-		info->ip = malloc(ip_len);
-
-		recv(socket_cliente, info->ip, ip_len, MSG_WAITALL);
-
-		//recibe tamanio
-		recv(socket_cliente, &tamanio, sizeof(uint32_t), MSG_WAITALL);
-
-		//tamanioMax +=tamanio;
+		int puerto_len,ip_len;
 
 		uint32_t offset;
 
@@ -102,7 +86,16 @@ void *atender_cliente(void* socket){
 				offset= ultimo->info->offset_base+ultimo->info->tamanio;
 			}
 
-			info->id = list_size(lista_memory_stick);
+			recv(socket_cliente, &puerto_len, sizeof(int), MSG_WAITALL);
+			info->puerto = malloc(puerto_len);
+			recv(socket_cliente, info->puerto, puerto_len, MSG_WAITALL);
+
+			recv(socket_cliente, &ip_len, sizeof(int), MSG_WAITALL);
+			info->ip = malloc(ip_len);
+			recv(socket_cliente, info->ip, ip_len, MSG_WAITALL);
+
+			recv(socket_cliente, &tamanio, sizeof(uint32_t), MSG_WAITALL);
+			info->id = contador_ms++;
 			info->socket = socket_cliente;
 			info->offset_base = offset;
 			info->tamanio = tamanio;
@@ -116,6 +109,9 @@ void *atender_cliente(void* socket){
 			stick->conectado = true;
 
 			list_add(lista_memory_stick,stick);
+			//free(stick)
+			//free(hueco_libre)
+			//free()
 
 		pthread_mutex_unlock(&mutex_lista_ms);
 
@@ -154,6 +150,7 @@ void *atender_cliente(void* socket){
 		//capaz falten mutex, si otros trabajan con la lista
 
 		log_info(memory_logger,"## Memory Stick de %d bytes Conectada",tamanio);
+		log_info(memory_logger,"## Memory Stick de %d bytes Conectada",info->id);
 					
 		//me falta notificar al scheduler, lo hago mas tarde
 

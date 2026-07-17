@@ -41,7 +41,9 @@ void* atender_cpu(void* args){
 			eliminar_cpu(cpu->id_cpu);
 
 			liberar_conexion(socket_cliente);
+
 			free(cpu);
+			
 			return NULL;
 		}
 		default:
@@ -142,18 +144,20 @@ void actualizar_contexto(int socket_cliente){
 
 	pthread_mutex_lock(&mutex_procesos);
     t_proceso* proceso1 = buscar_proceso(contexto_nuevo->pid);
-    
+
     // 🛡️ BARRERA DE SEGURIDAD: Solo actualiza si el proceso sigue vivo
     if (proceso1 != NULL) {
+        // Liberar la tabla vieja antes de adoptar la nueva (si no, el memcpy la deja huérfana)
+        list_destroy_and_destroy_elements(proceso1->contexto->tabla_segmentos, free);
         memcpy(proceso1->contexto, contexto_nuevo, sizeof(t_contextoEjecucion));
-        log_info(memory_logger,"## PID: %d - Contexto actualizado", contexto_nuevo->pid);
+        free(contexto_nuevo); // solo el wrapper; la tabla nueva ahora pertenece a proceso1
+        log_info(memory_logger,"## PID: %d - Contexto actualizado", proceso1->contexto->pid);
     } else {
         log_warning(memory_logger,"Se ignoró actualización de contexto. El PID: %d ya finalizó.", contexto_nuevo->pid);
+        list_destroy_and_destroy_elements(contexto_nuevo->tabla_segmentos, free);
+        free(contexto_nuevo);
     }
     pthread_mutex_unlock(&mutex_procesos);
-
-	log_info(memory_logger,"## PID: %d - Contexto actualizado", contexto_nuevo->pid);
-	
 }
 
 char* obtener_instruccion(char* path, int numero_linea){
