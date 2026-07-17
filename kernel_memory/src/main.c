@@ -85,7 +85,7 @@ void *atender_cliente(void* socket){
 
 				offset= ultimo->info->offset_base+ultimo->info->tamanio;
 			}
-			
+
 			recv(socket_cliente, &puerto_len, sizeof(int), MSG_WAITALL);
 			info->puerto = malloc(puerto_len);
 			recv(socket_cliente, info->puerto, puerto_len, MSG_WAITALL);
@@ -95,13 +95,10 @@ void *atender_cliente(void* socket){
 			recv(socket_cliente, info->ip, ip_len, MSG_WAITALL);
 
 			recv(socket_cliente, &tamanio, sizeof(uint32_t), MSG_WAITALL);
-			info->id = list_size(lista_memory_stick);
+			info->id = contador_ms++;
 			info->socket = socket_cliente;
 			info->offset_base = offset;
 			info->tamanio = tamanio;
-
-
-
 
 			// Wrapper local del KM con las primitivas de sincronización
 			t_stick_km* stick = malloc(sizeof(t_stick_km));
@@ -153,6 +150,7 @@ void *atender_cliente(void* socket){
 		//capaz falten mutex, si otros trabajan con la lista
 
 		log_info(memory_logger,"## Memory Stick de %d bytes Conectada",tamanio);
+		log_info(memory_logger,"## Memory Stick de %d bytes Conectada",info->id);
 					
 		//me falta notificar al scheduler, lo hago mas tarde
 

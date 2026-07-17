@@ -47,8 +47,11 @@ void* atender_memory_stick(void* arg){
                     list_remove_by_condition(lista_memory_stick, mismo_id);
                 pthread_mutex_unlock(&mutex_lista_ms);
 
-                //free(stick->info->puerto)
-
+                free(stick->info->puerto);
+                free(stick->info->ip);
+                free(stick->info);
+                free(stick);
+                //falteria agregar mas free
 
                 return NULL;
             }
