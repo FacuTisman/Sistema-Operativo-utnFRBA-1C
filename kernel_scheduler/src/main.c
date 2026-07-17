@@ -17,7 +17,7 @@ int main(int argc, char* argv[]) {
     char* log_level_str = config_get_string_value(scheduler_config,"LOG_LEVEL");
     scheduler_logger = log_create("kernel_scheduler.log","KERNEL_SCHEDULER_LOGGER",1,log_level_from_string(log_level_str));
 
-// PARTE CLIENTE (cliente del memory)
+// PARTE CLIENTE (cliente de Kernel)
 
     ip_memory = config_get_string_value(scheduler_config,"IP_MEMORY");
     puerto_kernel_memory = config_get_string_value(scheduler_config,"PUERTO_MEMORY");
@@ -40,6 +40,8 @@ int main(int argc, char* argv[]) {
 
     // Servidor
 
+
+
 	while (1) {
 		int socket_cliente = esperar_cliente(server_kernel_scheduler,scheduler_logger,"Se conecto un cliente");
 
@@ -57,7 +59,6 @@ int main(int argc, char* argv[]) {
 
 void *atender_cliente(void* socket){
 	int socket_cliente = *(int*) socket;
-	free(socket); // el puntero fue malloc'd en main y ya no se usa
 
 	int cod_op_handshake = recibir_operacion(socket_cliente);
 
@@ -115,8 +116,6 @@ void *atender_cliente(void* socket){
             pthread_t hilo_io;
             pthread_create(&hilo_io, NULL, hilo_atender_io, (void*)io_nueva);
             pthread_detach(hilo_io);
-
-            free(tipo_io); // recibir_string devuelve heap; ya se duplicó en manager/io_nueva
             break;
         }
 			

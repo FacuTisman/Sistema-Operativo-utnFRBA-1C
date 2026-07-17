@@ -1,5 +1,4 @@
 #include "planificador.h"
-#include "extra.h"
 
 t_queue *cola_new = NULL;
 t_queue *cola_ready = NULL;
@@ -228,18 +227,6 @@ int calcular_numero_colas(char** algoritmos_colas){
 
     return cantidad_colas;
 }
-
-// Las prioridades comienzan en 0. En CMN el rango valido es [0, cantidad_colas-1],
-// definido por QUEUES_ALGORITHMS en el archivo de configuracion. Un proceso con
-// prioridad fuera de rango no se debe planificar.
-bool prioridad_valida(int prioridad){
-    if(prioridad < 0)
-        return false;
-    if(algoritmo_actual != NULL && strcmp(algoritmo_actual, "CMN") == 0)
-        return prioridad < cantidad_colas;
-    return true;
-}
-
 void inicializar_planificadores(void){
     cola_new          = queue_create();
     cola_ready        = queue_create();
@@ -416,22 +403,12 @@ void* hilo_tiempo_en_blocked(void* arg){
     
     t_pcb* proceso = (t_pcb*) arg;
     int cant_bloqueos = proceso->cantidad_bloqueos;
-
+    
     usleep(suspension_timeout * 1000);
-
-    // Mientras dormíamos, el proceso pudo desbloquearse, ejecutar y finalizar
-    // (finalizar_proceso hace free del PCB). Antes de tocarlo, validamos bajo
-    // mutex_block que siga vivo y en lista_blocked; si salió de BLOCKED ya fue
-    // removido de la lista, así que NO desreferenciamos un puntero liberado.
-    bool sigue_bloqueado(void* elemento) {
-        return elemento == proceso;
-    }
-
+    
     bool debe_suspender = false;
     pthread_mutex_lock(&mutex_block);
-    if(list_find(lista_blocked, sigue_bloqueado) != NULL
-       && proceso->estado == BLOCKED
-       && cant_bloqueos == proceso->cantidad_bloqueos){
+    if(proceso-> estado == BLOCKED && cant_bloqueos == proceso->cantidad_bloqueos){
         debe_suspender = true;
     }
     pthread_mutex_unlock(&mutex_block);
@@ -481,7 +458,7 @@ void* manejar_susp_ready(void* arg){
 
 void recorrer_cola_por_prioridad(){
 
-    int cant = cantidad_prioridades(cola_ready_susp); //prioridad maxima
+    int cant = cantidad_prioridades(cola_ready_susp);
 
     for(int prioridad = 0; prioridad <= cant; prioridad++){
     int cantidad = queue_size(cola_ready_susp); //va cambiando porque en cada for voy sacando procesos de susp_ready 
@@ -788,11 +765,11 @@ t_cpu* buscar_cpu_menos_prioritaria(t_list* cpus_ocupadas) {
     int    min_prio    = -1; 
 
     for (int i = 0; i < list_size(cpus_ocupadas); i++) {
-        t_cpu* cpu = list_get(cpus_ocupadas, i); //agarra la cpu
-        t_pcb* proc = buscar_proceso_por_pid(cpu->pid_ejecutandose); //agarra el pid de su proceso
+        t_cpu* cpu = list_get(cpus_ocupadas, i);
+        t_pcb* proc = buscar_proceso_por_pid(cpu->pid_ejecutandose);
         if (proc == NULL) continue;
 
-        if (proc->prioridad_actual > min_prio) { //si su prioridad es mayor a la mayor hasta el momento, pasa a ser la cpu victima
+        if (proc->prioridad_actual > min_prio) {
             min_prio   = proc->prioridad_actual;
             cpu_victima = cpu;
         }
@@ -851,7 +828,7 @@ t_pcb* seleccionar_proceso(char* algoritmo)
 t_pcb* seleccionar_proceso_cmn(){
 
     
-    for(int i = 0; i < cantidad_colas; i ++){
+        for(int i = 0; i < cantidad_colas; i ++){
         
         pthread_mutex_lock(&array_mutex_cmn[i]);
             if(!queue_is_empty(array_cmn[i])) {
@@ -932,67 +909,6 @@ void finalizar_proceso(t_pcb* proceso_a_terminar){
     free(proceso_a_terminar->path_instrucciones);
     free(proceso_a_terminar);
     sem_post(&sem_se_aniadio_memoria);
-}
-
-static void log_y_liberar_pcb_bsod(t_pcb* proceso){
-    if(proceso == NULL) return;
-    log_info(scheduler_logger,"## (%d) finalizó su ejecución con motivo de BSOD", proceso->pid);
-    free(proceso->path_instrucciones);
-    free(proceso);
-}
-
-static void vaciar_cola_bsod(t_queue* cola, pthread_mutex_t* mutex){
-    if(cola == NULL) return;
-    pthread_mutex_lock(mutex);
-        while(!queue_is_empty(cola)){
-            log_y_liberar_pcb_bsod(queue_pop(cola));
-        }
-    pthread_mutex_unlock(mutex);
-}
-
-static void vaciar_lista_bsod(t_list* lista, pthread_mutex_t* mutex){
-    if(lista == NULL) return;
-    pthread_mutex_lock(mutex);
-        while(!list_is_empty(lista)){
-            log_y_liberar_pcb_bsod(list_remove(lista, 0));
-        }
-    pthread_mutex_unlock(mutex);
-}
-
-// Ante un BSOD se deben finalizar TODOS los procesos, sin importar su estado
-// (NEW, READY, RUNNING, BLOCKED, SUSP. BLOCKED y SUSP. READY).
-void finalizar_todos_los_procesos_bsod(){
-    
-    //para RUNNING
-    pthread_mutex_lock(&mutex_cpus);
-        t_list* cpus_ocupadas = list_filter(lista_cpus, cpu_ocupada);
-    pthread_mutex_unlock(&mutex_cpus);
-
-    for(int i = 0; i < list_size(cpus_ocupadas); i++){
-        t_cpu* cpu = list_get(cpus_ocupadas, i);
-        t_pcb* proceso = buscar_proceso_por_pid(cpu->pid_ejecutandose);
-        desalojar_cpu(cpu);
-        if(proceso != NULL){
-            log_info(scheduler_logger,"## (%d) finalizó su ejecución con motivo de BSOD", proceso->pid);
-            finalizar_proceso(proceso);
-        }
-    }
-    list_destroy(cpus_ocupadas);
-
-    // Para el resto de las colas 
-    vaciar_cola_bsod(cola_new, &mutex_new);
-
-    vaciar_cola_bsod(cola_ready, &mutex_ready);
-    if(array_cmn != NULL){
-        for(int i = 0; i < cantidad_colas; i++){
-            vaciar_cola_bsod(array_cmn[i], &array_mutex_cmn[i]);
-        }
-    }
-
-    vaciar_lista_bsod(lista_blocked, &mutex_block);
-    vaciar_cola_bsod(cola_entrada_blocked, &mutex_entrada_blocked);
-    vaciar_cola_bsod(cola_blocked_susp, &mutex_block_susp);
-    vaciar_cola_bsod(cola_ready_susp, &mutex_ready_susp);
 }
 
 void remover_proceso(t_pcb* proceso_a_remover, t_list* lista){

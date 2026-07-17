@@ -2,15 +2,6 @@
 #include "atender_swap.h"
 #include "atender_cpu.h"
 
-// Libera un t_segmento_swap: devuelve sus bloques al bitmap del SWAP (nivel b: heap + bitmap,
-// el .bin no se toca) y libera el array de bloques y la estructura.
-static void destruir_segmento_swap(void* elemento){
-	t_segmento_swap* s = (t_segmento_swap*) elemento;
-	liberar_bloques_swap(s->bloques, s->cant_bloques);
-	free(s->bloques);
-	free(s);
-}
-
 void* atender_scheduler(void* socket){
 	int socket_scheduler = *(int *) socket;
 
@@ -75,7 +66,6 @@ void* atender_scheduler(void* socket){
 
 						list_destroy_and_destroy_elements(proceso->contexto->tabla_segmentos, free);
 						free(proceso->contexto);
-						list_destroy_and_destroy_elements(proceso->segmentos_suspendidos, destruir_segmento_swap);
 						free(proceso->path_instrucciones);
 						free(proceso);
 					}
