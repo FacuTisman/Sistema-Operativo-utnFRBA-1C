@@ -918,7 +918,7 @@ static void log_y_liberar_pcb_bsod(t_pcb* proceso){
     free(proceso);
 }
 
-static void drenar_cola_bsod(t_queue* cola, pthread_mutex_t* mutex){
+static void vaciar_cola_bsod(t_queue* cola, pthread_mutex_t* mutex){
     if(cola == NULL) return;
     pthread_mutex_lock(mutex);
         while(!queue_is_empty(cola)){
@@ -927,7 +927,7 @@ static void drenar_cola_bsod(t_queue* cola, pthread_mutex_t* mutex){
     pthread_mutex_unlock(mutex);
 }
 
-static void drenar_lista_bsod(t_list* lista, pthread_mutex_t* mutex){
+static void vaciar_lista_bsod(t_list* lista, pthread_mutex_t* mutex){
     if(lista == NULL) return;
     pthread_mutex_lock(mutex);
         while(!list_is_empty(lista)){
@@ -939,21 +939,21 @@ static void drenar_lista_bsod(t_list* lista, pthread_mutex_t* mutex){
 // Ante un BSOD se deben finalizar TODOS los procesos, sin importar su estado
 // (NEW, READY, RUNNING, BLOCKED, SUSP. BLOCKED y SUSP. READY).
 void finalizar_todos_los_procesos_bsod(){
-    drenar_cola_bsod(cola_new, &mutex_new);
+    vaciar_cola_bsod(cola_new, &mutex_new);
 
-    drenar_cola_bsod(cola_ready, &mutex_ready);
+    vaciar_cola_bsod(cola_ready, &mutex_ready);
     if(array_cmn != NULL){
         for(int i = 0; i < cantidad_colas; i++){
-            drenar_cola_bsod(array_cmn[i], &array_mutex_cmn[i]);
+            vaciar_cola_bsod(array_cmn[i], &array_mutex_cmn[i]);
         }
     }
 
-    drenar_lista_bsod(lista_running, &mutex_running);
+    vaciar_lista_bsod(lista_running, &mutex_running);
 
-    drenar_lista_bsod(lista_blocked, &mutex_block);
-    drenar_cola_bsod(cola_entrada_blocked, &mutex_entrada_blocked);
-    drenar_cola_bsod(cola_blocked_susp, &mutex_block_susp);
-    drenar_cola_bsod(cola_ready_susp, &mutex_ready_susp);
+    vaciar_lista_bsod(lista_blocked, &mutex_block);
+    vaciar_cola_bsod(cola_entrada_blocked, &mutex_entrada_blocked);
+    vaciar_cola_bsod(cola_blocked_susp, &mutex_block_susp);
+    vaciar_cola_bsod(cola_ready_susp, &mutex_ready_susp);
 }
 
 void remover_proceso(t_pcb* proceso_a_remover, t_list* lista){
