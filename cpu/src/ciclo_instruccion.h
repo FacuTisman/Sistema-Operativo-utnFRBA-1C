@@ -49,6 +49,7 @@ void actualizarContexto(t_contextoEjecucion* contexto, int socket);
 int esperar_procesos_del_scheduler(int socket);
 t_contextoEjecucion* solicitar_contexto(int socket, int pid);
 void ejecutar_ciclo_instruccion(t_contextoEjecucion* contexto,int pid, int socket_memory,int socket_scheduler);
+void destruir_contexto(t_contextoEjecucion* contexto);
 char* fetch(t_contextoEjecucion* contexto, int socket_memory);
 void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, int socket_memory,int socket_scheduler);
 int check_interrupt(int socket);

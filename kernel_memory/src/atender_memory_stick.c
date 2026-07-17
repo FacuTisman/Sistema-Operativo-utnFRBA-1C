@@ -16,6 +16,7 @@ void* atender_memory_stick(void* arg){
                 // guardo el paquete con los bytes leídos; el requester lo consume
                 stick->respuesta = recibir_paquete(stick->info->socket);
                 sem_post(&stick->sem_respuesta);
+
                 break;
 
             case MEMORIA_ESCRITA:{
@@ -45,8 +46,17 @@ void* atender_memory_stick(void* arg){
                     }
                     list_remove_by_condition(lista_memory_stick, mismo_id);
                 pthread_mutex_unlock(&mutex_lista_ms);
+
+                free(stick->info->puerto);
+                free(stick->info->ip);
+                free(stick->info);
+                free(stick);
+                //falteria agregar mas free
+
                 return NULL;
             }
+
+
 
             default:
                 log_warning(memory_logger, "Operación desconocida del Memory Stick %d: %d",
