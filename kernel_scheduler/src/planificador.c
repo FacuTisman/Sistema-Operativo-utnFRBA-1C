@@ -1,4 +1,5 @@
 #include "planificador.h"
+#include "extra.h"
 
 t_queue *cola_new = NULL;
 t_queue *cola_ready = NULL;
@@ -939,6 +940,24 @@ static void vaciar_lista_bsod(t_list* lista, pthread_mutex_t* mutex){
 // Ante un BSOD se deben finalizar TODOS los procesos, sin importar su estado
 // (NEW, READY, RUNNING, BLOCKED, SUSP. BLOCKED y SUSP. READY).
 void finalizar_todos_los_procesos_bsod(){
+    
+    //para RUNNING
+    pthread_mutex_lock(&mutex_cpus);
+        t_list* cpus_ocupadas = list_filter(lista_cpus, cpu_ocupada);
+    pthread_mutex_unlock(&mutex_cpus);
+
+    for(int i = 0; i < list_size(cpus_ocupadas); i++){
+        t_cpu* cpu = list_get(cpus_ocupadas, i);
+        t_pcb* proceso = buscar_proceso_por_pid(cpu->pid_ejecutandose);
+        desalojar_cpu(cpu);
+        if(proceso != NULL){
+            log_info(scheduler_logger,"## (%d) finalizó su ejecución con motivo de BSOD", proceso->pid);
+            finalizar_proceso(proceso);
+        }
+    }
+    list_destroy(cpus_ocupadas);
+
+    // Para el resto de las colas 
     vaciar_cola_bsod(cola_new, &mutex_new);
 
     vaciar_cola_bsod(cola_ready, &mutex_ready);
@@ -947,8 +966,6 @@ void finalizar_todos_los_procesos_bsod(){
             vaciar_cola_bsod(array_cmn[i], &array_mutex_cmn[i]);
         }
     }
-
-    vaciar_lista_bsod(lista_running, &mutex_running);
 
     vaciar_lista_bsod(lista_blocked, &mutex_block);
     vaciar_cola_bsod(cola_entrada_blocked, &mutex_entrada_blocked);
