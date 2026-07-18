@@ -368,6 +368,7 @@ void eliminar_segmento(int pid, int id_segmento){
 /* Ocupa 'tamanio' bytes del hueco: lo achica, o lo elimina de la lista si el
    segmento lo llena por completo. */
 void ocupar_hueco(t_hueco_libre* hueco, uint32_t tamanio){
+	
 	if(hueco->tamanio == tamanio){
 		bool ese_hueco(void* elemento){
 			return elemento == hueco;

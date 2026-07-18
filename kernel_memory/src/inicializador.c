@@ -11,13 +11,15 @@ int socket_scheduler_global = -1;
 char* SCRIPTS_BASEPATH;
 int contador_ms;
 
-pthread_mutex_t  mutex_procesos= PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_procesos= PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_lista_ms= PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_lista_cpus=PTHREAD_MUTEX_INITIALIZER;
 
 t_list* lista_memory_stick=NULL;
 t_list* lista_huecos_libres=NULL;
 t_list* lista_cpus=NULL;
 t_list* lista_procesos=NULL;
-pthread_mutex_t mutex_memoria;
+
 int SEGMENT_MAX_SIZE;
 char* ALLOCATION_STRATEGY;
 int COMPACTION_DELAY;

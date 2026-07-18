@@ -10,7 +10,6 @@ int main(int argc, char* argv[]) {
 		printf("Uso: %s [archivo config\n]",argv[0]);
 		exit(EXIT_FAILURE);
 	}
-
 	archivo_config = strdup(argv[1]);
 	
 	incializar_logs();
@@ -24,11 +23,8 @@ int main(int argc, char* argv[]) {
 	server_kernel_memory = iniciar_servidor(memory_logger,PUERTO_ESCUCHA,"Kernel conectado");
 	log_info(memory_logger, "Servidor listo para recibir a los clientes");
 
-
-	//recv(server_kernel_memory,quien,  sizeof(t_modulo), 0);
 	while(1){
 		int socket_cliente = esperar_cliente(server_kernel_memory,memory_logger,"Se conecto un cliente");
-
 		int* socket_cliente_ptr = malloc(sizeof(int));
 		*socket_cliente_ptr = socket_cliente;
 
@@ -40,7 +36,7 @@ int main(int argc, char* argv[]) {
 
 
 }
-
+	 
 void *atender_cliente(void* socket){
 
 	int socket_cliente = *(int*) socket;
@@ -192,7 +188,7 @@ void *atender_cliente(void* socket){
 
 		break;
 	}
-	case KERNEL_SCHEDULER:
+	case KERNEL_SCHEDULER: {
 
 		log_info(memory_logger,"## Se conecto Kernel Scheduler - FD del socket:%d", socket_cliente );
 		socket_scheduler_global = socket_cliente;
@@ -205,11 +201,13 @@ void *atender_cliente(void* socket){
 		pthread_detach(hilo_scheduler);
 
 		break;
+	}
 	case -1:
-		log_error(memory_logger, "No existe Handshake");
+		log_error(memory_logger, "## Error en las conexiones");
+		liberar_conexion(socket_cliente);
 		return NULL;
 	default:
-		log_warning(memory_logger,"Handshake Desconocido");
+		log_warning(memory_logger,"## Conexion desconocida");
 		liberar_conexion(socket_cliente);
 		break;
 	}

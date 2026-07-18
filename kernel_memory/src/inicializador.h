@@ -9,12 +9,33 @@
 extern t_config* memory_config;
 extern t_log* memory_logger;
 extern char* archivo_config;
+extern int contador_ms;
+
+
+//Listas
+extern t_list* lista_procesos;
+extern t_list* lista_memory_stick;
+extern t_list* lista_huecos_libres; 
+extern t_list* lista_cpus;
+
+//configuracion
 extern char* PUERTO_ESCUCHA;
 extern char* LOG_LEVEL;
 extern char* SCRIPTS_BASEPATH;
-extern t_list* lista_procesos;
+extern int SEGMENT_MAX_SIZE;
+extern char* ALLOCATION_STRATEGY;
+extern int COMPACTION_DELAY;
+extern int INSTRUCTION_DELAY;
+
+//semaforos
+extern pthread_mutex_t mutex_lista_ms;
+extern pthread_mutex_t mutex_lista_cpus;
 extern pthread_mutex_t  mutex_procesos;
-extern int contador_ms;
+
+//socket
+extern int server_kernel_memory;
+extern int socket_scheduler_global;
+
 
 typedef struct{
     int id_segmento;
@@ -29,7 +50,6 @@ typedef struct{
     t_contextoEjecucion* contexto;
     t_list* segmentos_suspendidos; // lista de t_segmento_swap* (vacía si no está suspendido)
 } t_proceso;
-
 
 typedef struct {
     uint32_t base;
@@ -48,19 +68,6 @@ typedef struct {
     bool conectado;            // false tras desconexión, para que el requester falle
 } t_stick_km;
 
-extern t_list* lista_memory_stick;
-extern t_list* lista_huecos_libres; 
-extern t_list* lista_cpus;
-extern int SEGMENT_MAX_SIZE;
-extern char* ALLOCATION_STRATEGY;
-extern int COMPACTION_DELAY;
-extern int INSTRUCTION_DELAY;
-
-//socket
-extern int server_kernel_memory;
-extern int socket_scheduler_global;
-
-
 void incializar_logs();
 void incializar_config();
 void *atender_cliente(void* socket);
@@ -72,7 +79,5 @@ t_proceso* buscar_proceso(int);
 void buscar_instruccion(int);
 void obtener_contexto(int);
 void actualizar_contexto(int);
-
-
 
 #endif

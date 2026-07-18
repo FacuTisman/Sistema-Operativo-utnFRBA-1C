@@ -12,13 +12,13 @@ void* atender_memory_stick(void* arg){
         int cod_op = recibir_operacion(stick->info->socket);
 
         switch(cod_op){
-            case MEMORIA_LEIDA:
+            case MEMORIA_LEIDA: {
                 // guardo el paquete con los bytes leídos; el requester lo consume
                 stick->respuesta = recibir_paquete(stick->info->socket);
                 sem_post(&stick->sem_respuesta);
 
                 break;
-
+            }
             case MEMORIA_ESCRITA:{
                 // sólo confirmación: drena el buffer vacío y despierta al requester
                 t_list* respuesta = recibir_paquete(stick->info->socket);
@@ -50,6 +50,7 @@ void* atender_memory_stick(void* arg){
                 free(stick->info->puerto);
                 free(stick->info->ip);
                 free(stick->info);
+                free(stick->respuesta);
                 free(stick);
                 //falteria agregar mas free
 

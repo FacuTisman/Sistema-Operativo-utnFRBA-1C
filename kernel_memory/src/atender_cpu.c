@@ -1,15 +1,12 @@
 
 #include "atender_cpu.h"
 
-pthread_mutex_t mutex_lista_ms= PTHREAD_MUTEX_INITIALIZER;
-pthread_mutex_t mutex_lista_cpus=PTHREAD_MUTEX_INITIALIZER;
+
 void* atender_cpu(void* args){
 
 	t_cpu_km* cpu = (t_cpu_km*) args;
 
 	int socket_cliente = cpu->socket_cpu;
-	
-	//int* socket_cliente = socket;
 
 	send(socket_cliente, &SEGMENT_MAX_SIZE, sizeof(int), 0);
 	
@@ -19,6 +16,7 @@ void* atender_cpu(void* args){
 		case OBTENER_INSTRUCCION:
 			usleep(INSTRUCTION_DELAY*1000);
 			buscar_instruccion(socket_cliente);
+
 			break;
 		case OBTENER_CONTEXTO:
 			obtener_contexto(socket_cliente);
@@ -59,8 +57,8 @@ void* atender_cpu(void* args){
 
 void buscar_instruccion(int socket_cliente) {
     t_list* datos = recibir_paquete(socket_cliente);
-    u_int32_t* pc  = list_get(datos, 0);
-    int* pid = list_get(datos, 1);
+	u_int32_t* pc  = list_get(datos, 0);
+	int* pid = list_get(datos, 1);
 
     if (pc == NULL || pid == NULL) {
         log_error(memory_logger, "Paquete inválido en buscar_instruccion (falta PC o PID)");
@@ -96,13 +94,22 @@ void buscar_instruccion(int socket_cliente) {
 	char* instruccion = obtener_instruccion(path, valor_pc);
 	free(path);
 
+	t_paquete* paquete =crear_paquete(OBTENER_INSTRUCCION);
+
+	if(instruccion == NULL){
+		log_error(memory_logger, "## No se pudo leer instrucción para PID %d",valor_pid);
+		
+		agregar_a_paquete(paquete,instruccion,strlen(instruccion) + 1);
+		enviar_paquete(paquete, socket_cliente);
+		eliminar_paquete(paquete);
+		return;
+	}
+
 	log_info(memory_logger, "## PID: %d - Obtener instrucción: %d - Instrucción: %s",
              valor_pid, valor_pc, instruccion);
 
 	//mandar la instrucción a la CPU
-
-	t_paquete* paquete =crear_paquete(OBTENER_INSTRUCCION);
-	agregar_a_paquete(paquete,instruccion,strlen(instruccion) + 1);
+	agregar_a_paquete(paquete,instruccion,strlen(instrucc ion) + 1);
 	enviar_paquete(paquete, socket_cliente);
 	eliminar_paquete(paquete);
 
@@ -114,7 +121,6 @@ void obtener_contexto(int socket_cliente){
 
 	//Tomar los datos de un paquete
 	t_list* datos = recibir_paquete(socket_cliente);
-
 	int* pid = list_get(datos,0);
 
 	if (pid == NULL) {
@@ -164,7 +170,7 @@ char* obtener_instruccion(char* path, int numero_linea){
 	FILE* archivo = fopen(path, "r");
 	if (archivo == NULL){
 		log_error(memory_logger,"No se pudo abrir el archivo: %s", path);
-		exit(EXIT_FAILURE);
+		return NULL;
 	}
 
 	char* linea = NULL;

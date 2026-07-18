@@ -2,14 +2,10 @@
 #define KERNELMEMORY_CPU_H
 
 #include "inicializador.h"
-
 typedef struct {
     int socket_cpu;
     int id_cpu;
 }t_cpu_km;
-
-extern pthread_mutex_t mutex_lista_ms;
-extern pthread_mutex_t mutex_lista_cpus;
 
 void* atender_cpu(void* socket);
 void buscar_instruccion(int socket_cliente);
