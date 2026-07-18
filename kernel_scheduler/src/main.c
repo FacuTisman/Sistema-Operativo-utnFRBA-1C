@@ -22,21 +22,27 @@ int main(int argc, char* argv[]) {
     ip_memory = config_get_string_value(scheduler_config,"IP_MEMORY");
     puerto_kernel_memory = config_get_string_value(scheduler_config,"PUERTO_MEMORY");
 
-    conexion_memory = crear_conexion(ip_memory,puerto_kernel_memory,KERNEL_SCHEDULER);
+    conexion_memory = crear_conexion_con_reintentos(ip_memory,puerto_kernel_memory,KERNEL_SCHEDULER,
+        scheduler_logger, "Kernel Memory", 30, 1000);
+    if(conexion_memory == -1) {
+        return EXIT_FAILURE;
+    }
 
 	log_info(scheduler_logger,"## Conectado a Kernel Memory");
 	inicializar_atencion_memory(conexion_memory);
 	inicializar_planificadores(); //crea las colas e incia los semaforos
-	
-	crear_proceso(argv[2],0); //PROCESO INICIAL
 
-
-//  PARTE SERVIDOR 
+//  PARTE SERVIDOR
 //  Cliente CPU y IO
-    
+//  El listen se abre ANTES de crear_proceso (que bloquea esperando a Memory):
+//  las conexiones de CPU/IO quedan encoladas en el backlog hasta el loop de accept,
+//  en vez de recibir ECONNREFUSED durante esa espera.
+
     puerto_escucha = config_get_string_value(scheduler_config,"PUERTO_ESCUCHA");
-    
+
     server_kernel_scheduler= iniciar_servidor(scheduler_logger,puerto_escucha,"Scheduler conectado");
+
+	crear_proceso(argv[2],0); //PROCESO INICIAL
 
     // Servidor
 
