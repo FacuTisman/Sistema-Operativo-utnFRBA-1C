@@ -26,15 +26,27 @@ void* hilo_atender_io(void* arg) {
             procesar_sleep(peticion, mi_interfaz->socket_io);
         }
 
-        // El Despertar es común a todos
+        // El Despertar es común a todos. Se decide bajo mutex_conexion_memory para
+        // no cruzarse con el hilo de suspensión: si éste está mandando el
+        // SUSPENDER_PROCESO (o por decidirlo), acá esperamos a que termine y recién
+        // entonces leemos el estado. Sin el mutex podíamos ver BLOCKED, pasar el
+        // proceso a READY y que el timer lo suspenda igual con la CPU ejecutándolo.
         t_pcb* proceso = peticion->proceso;
-        if (proceso->estado == SUSP_BLOCKED) {
+        pthread_mutex_lock(&mutex_conexion_memory);
+        bool quedo_suspendido = (proceso->estado == SUSP_BLOCKED);
+        if (!quedo_suspendido) {
+            // Con el mutex tomado el timer ya no puede suspenderlo: al revalidar
+            // verá que dejó de estar BLOCKED.
+            cambiar_estado(proceso, READY);
+        }
+        pthread_mutex_unlock(&mutex_conexion_memory);
+
+        if (quedo_suspendido) {
             log_info(scheduler_logger, "## (%d) finalizó IO y pasa a SUSP. READY", proceso->pid);
             pasar_a_ready_suspend(proceso);
-            sem_post(&sem_se_aniadio_memoria);
+            // sem_post(&sem_se_aniadio_memoria);
         } else {
             log_info(scheduler_logger, "## (%d) finalizó IO y pasa a READY", proceso->pid);
-            cambiar_estado(proceso, READY);
             sem_post(&sem_hay_proceso_en_ready);
         }
         

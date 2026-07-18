@@ -143,7 +143,7 @@ void syscall_mutex_unlock(t_pcb* proceso, char* nombre) {
 
         if (siguiente->estado == SUSP_BLOCKED) {
             pasar_a_ready_suspend(siguiente);
-            sem_post(&sem_se_aniadio_memoria);
+            // sem_post(&sem_se_aniadio_memoria);
         } else {
             cambiar_estado(siguiente, READY);
             sem_post(&sem_hay_proceso_en_ready);
@@ -427,6 +427,15 @@ void* hilo_tiempo_en_blocked(void* arg){
         return elemento == proceso;
     }
 
+    // El chequeo, el cambio a SUSP_BLOCKED y el envío del SUSPENDER_PROCESO van
+    // todos bajo mutex_conexion_memory: si soltamos el mutex entre el cambio de
+    // estado y el envío, el hilo de IO puede ver SUSP_BLOCKED, rescatar el proceso
+    // y colar un DESUSPENDER que llega a memoria ANTES que nuestro SUSPENDER (el
+    // mutex no es FIFO). Memoria entonces "des-suspende" un proceso todavía no
+    // suspendido y lo suspende después con la CPU ejecutándolo: tabla de segmentos
+    // vacía -> SEG_FAULT espurio (visto en la prueba mediano distribuida, PID 1).
+    pthread_mutex_lock(&mutex_conexion_memory);
+
     bool debe_suspender = false;
     pthread_mutex_lock(&mutex_block);
     if(list_find(lista_blocked, sigue_bloqueado) != NULL
@@ -435,11 +444,19 @@ void* hilo_tiempo_en_blocked(void* arg){
         debe_suspender = true;
     }
     pthread_mutex_unlock(&mutex_block);
-    
+
     if(debe_suspender) {
-    cambiar_estado(proceso, SUSP_BLOCKED);
-    suspender_en_memoria(proceso->pid); //mueve los segmentos del proceso al SWAP
+        cambiar_estado(proceso, SUSP_BLOCKED);
+        //mueve los segmentos del proceso al SWAP (mismo pedido que suspender_en_memoria,
+        //pero con el mutex de la conexión ya tomado)
+        int pid = proceso->pid;
+        t_paquete* paquete = crear_paquete(SUSPENDER_PROCESO);
+        agregar_a_paquete(paquete, &pid, sizeof(int));
+        enviar_paquete(paquete, conexion_memory);
+        sem_wait(&sem_respuesta_km);
+        eliminar_paquete(paquete);
     }
+    pthread_mutex_unlock(&mutex_conexion_memory);
     return NULL;
 }
 
