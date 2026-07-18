@@ -740,6 +740,14 @@ void cambiar_estado(t_pcb *proceso, t_estado nuevo_estado)
     }
 
     log_info(scheduler_logger, "## (%d) Pasa del estado %s al estado %s", proceso->pid, nombre_estado(estado_anterior), nombre_estado(nuevo_estado));
+
+    if(nuevo_estado == SUSP_READY){
+        // El proceso ya está encolado en cola_ready_susp: despertamos al PMP para
+        // que reevalúe si entra en memoria (puede haber memoria libre aunque no
+        // haya ocurrido un exit/MEM_FREE/compactación). Sin esto, los procesos que
+        // llegan a SUSP_READY se quedan esperando un evento de memoria que no llega.
+        sem_post(&sem_se_aniadio_memoria);
+    }
 }
 
 /* RUNNING -> READY para el caso de desalojo por compactación. A diferencia de
