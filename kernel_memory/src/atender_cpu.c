@@ -1,7 +1,6 @@
 
 #include "atender_cpu.h"
 
-
 void* atender_cpu(void* args){
 
 	t_cpu_km* cpu = (t_cpu_km*) args;
@@ -109,7 +108,7 @@ void buscar_instruccion(int socket_cliente) {
              valor_pid, valor_pc, instruccion);
 
 	//mandar la instrucción a la CPU
-	agregar_a_paquete(paquete,instruccion,strlen(instrucc ion) + 1);
+	agregar_a_paquete(paquete,instruccion,strlen(instruccion) + 1);
 	enviar_paquete(paquete, socket_cliente);
 	eliminar_paquete(paquete);
 

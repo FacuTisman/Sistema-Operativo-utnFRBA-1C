@@ -57,11 +57,9 @@ void* atender_memory_stick(void* arg){
                 return NULL;
             }
 
-
-
             default:
-                log_warning(memory_logger, "Operación desconocida del Memory Stick %d: %d",
-                    stick->info->id, cod_op);
+                log_warning(memory_logger, "Operación desconocida del Memory Stick %d: %d",stick->info->id, cod_op);
+                
                 break;
         }
     }

@@ -146,8 +146,7 @@ void *atender_cliente(void* socket){
 		//capaz falten mutex, si otros trabajan con la lista
 
 		log_info(memory_logger,"## Memory Stick de %d bytes Conectada",tamanio);
-		log_info(memory_logger,"## Memory Stick de %d bytes Conectada",info->id);
-					
+
 		//me falta notificar al scheduler, lo hago mas tarde
 
 		//notifico a los cpus			
@@ -190,7 +189,7 @@ void *atender_cliente(void* socket){
 	}
 	case KERNEL_SCHEDULER: {
 
-		log_info(memory_logger,"## Se conecto Kernel Scheduler - FD del socket:%d", socket_cliente );
+		log_info(memory_logger,"## Kernel Scheduler Conectado - FD del socket: %d", socket_cliente);
 		socket_scheduler_global = socket_cliente;
 
 		int* socket_para_scheduler = malloc(sizeof(int));

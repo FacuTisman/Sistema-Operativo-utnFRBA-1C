@@ -28,8 +28,6 @@ void* atender_scheduler(void* socket){
 
 			    char* path_relativo = list_get(datos,1);
 
-				
-				
 			    char* path_completo =malloc(strlen(SCRIPTS_BASEPATH)+strlen(path_relativo) + 2);
 			    sprintf(path_completo, "%s/%s",SCRIPTS_BASEPATH,path_relativo);
 				t_proceso* nuevo_proceso = malloc(sizeof(t_proceso));
@@ -127,7 +125,6 @@ void* atender_scheduler(void* socket){
 				break;
 			}
 			case ESCRIBIR_DATO:{
-
 				t_list* datos = recibir_paquete(socket_scheduler);
 
 				int* pid_w = list_get(datos,0);
@@ -137,6 +134,8 @@ void* atender_scheduler(void* socket){
 
 				// Si el proceso está suspendido su memoria vive en el SWAP: escribimos
 				// ahí en vez de intentar traducir contra la tabla de segmentos (vacía).
+				
+				
 				pthread_mutex_lock(&mutex_procesos);
 				t_proceso* proceso_w = buscar_proceso(*pid_w);
 				bool validar;
@@ -146,12 +145,17 @@ void* atender_scheduler(void* socket){
 					uint32_t dir_fisica_w;
 					bool ok_trad = traducir_direccion_km(*pid_w, *dir_logica, *tamanio, &dir_fisica_w);
 					validar = ok_trad && escribir_dato(dir_fisica_w,*tamanio,contenido);
+
+					if(ok_trad){
+        				log_info(memory_logger, "## PID: %d - Escritura - Dir. Física: %d - Tamaño: %d",*pid_w, dir_fisica_w, *tamanio);					
+					}		
 				}
 				pthread_mutex_unlock(&mutex_procesos);
 
 				// Siempre respondemos para no dejar colgado al scheduler (sem_respuesta_km),
 				// incluso ante SEG_FAULT.
 				(void) validar;
+
 				t_paquete* respuesta =crear_paquete(MEMORIA_ESCRITA);
 				enviar_paquete(respuesta,socket_scheduler);
 				eliminar_paquete(respuesta);
@@ -177,6 +181,12 @@ void* atender_scheduler(void* socket){
 					uint32_t dir_fisica_r;
 					bool ok_trad = traducir_direccion_km(*pid_r, *dir_logica, *tamanio, &dir_fisica_r);
 					validar = ok_trad && leer_dato(dir_fisica_r,*tamanio,contenido);
+				    
+					if (ok_trad) {   // <-- agregar
+        				log_info(memory_logger, "## PID: %d - Lectura - Dir. Física: %d - Tamaño: %d",*pid_r, dir_fisica_r, *tamanio);
+					
+					}
+				
 				}
 				pthread_mutex_unlock(&mutex_procesos);
 
@@ -277,10 +287,9 @@ void* atender_scheduler(void* socket){
 */
 
 int crear_segmento(int pid, int id_segmento, uint32_t tamanio,int socket_scheduler){
-	
-	if(tamanio > (uint32_t)SEGMENT_MAX_SIZE){
-		log_error(memory_logger,"...");
 
+	if(tamanio > (uint32_t)SEGMENT_MAX_SIZE){
+		log_error(memory_logger,"PID: %d - No se pudo crear el segmento %d - Tamaño solicitado: %d excede el máximo permitido: %d", pid, id_segmento, tamanio, SEGMENT_MAX_SIZE);
 		return -1;
 	}
 
@@ -292,7 +301,7 @@ int crear_segmento(int pid, int id_segmento, uint32_t tamanio,int socket_schedul
 
 	if (huecoLibre == NULL) {
         if(memoria_libre >= tamanio) {
-            log_info(memory_logger, "Sin espacio contiguo, solicitar compactacion");
+            log_warning(memory_logger, "## Sin espacio contiguo, solicitar compactacion");
             return 2; // 2 significa COMPACTAR
         } else {
             log_info(memory_logger, "Out Of Memory absoluto");
