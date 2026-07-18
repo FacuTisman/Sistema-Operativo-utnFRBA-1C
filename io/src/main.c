@@ -39,20 +39,9 @@ int main(int argc, char* argv[]) {
     int retardo_ms = config_has_property(config, "RETARDO_CONEXION_MS")
         ? config_get_int_value(config, "RETARDO_CONEXION_MS") : 1000;
 
-    int intentos = 0;
-    conexion_scheduler = crear_conexion(ip_scheduler, puerto_scheduler, IO);
-    while (conexion_scheduler == -1 && intentos < max_intentos) {
-        intentos++;
-        log_warning(logger,
-            "Scheduler no disponible. Reintentando en %d ms (intento %d/%d)...",
-            retardo_ms, intentos, max_intentos);
-        usleep(retardo_ms * 1000);
-        conexion_scheduler = crear_conexion(ip_scheduler, puerto_scheduler, IO);
-    }
-
+    conexion_scheduler = crear_conexion_con_reintentos(ip_scheduler, puerto_scheduler, IO,
+        logger, "Scheduler", max_intentos, retardo_ms);
     if(conexion_scheduler == -1) {
-        log_error(logger,
-            "Abortando: el Scheduler no está disponible tras %d intentos.", max_intentos);
         return EXIT_FAILURE; // Cortamos el programa acá
     }
 

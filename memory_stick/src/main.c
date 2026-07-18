@@ -38,7 +38,11 @@ int main(int argc, char* argv[]) {
     //Cliente
     char* ip_memory = config_get_string_value(config,"IP_MEMORY");
     char *puerto_kernel_memory= config_get_string_value(config,"PUERTO_MEMORY");
-    int conexion = crear_conexion(ip_memory,puerto_kernel_memory,MEMORY_STICK);
+    int conexion = crear_conexion_con_reintentos(ip_memory,puerto_kernel_memory,MEMORY_STICK,
+        logger_stick, "Kernel Memory", 30, 1000);
+	if(conexion == -1) {
+		return EXIT_FAILURE;
+	}
 	uint32_t tamanio_enviar = (uint32_t) cantidad_memoria;
 	log_info(logger_stick,"## Conectado a Kernel Memory");
 
@@ -54,10 +58,20 @@ int main(int argc, char* argv[]) {
 	int puerto_len = strlen(puerto_escucha) + 1;
 	send(conexion, &puerto_len, sizeof(uint32_t), 0);
 	send(conexion, puerto_escucha,puerto_len, 0);
-	//enviar ip
-	int ip_len = strlen(ip_memory) + 1;
+	//enviar ip PROPIA: es la direccion donde las CPUs van a conectarse a este stick,
+	//no la de Kernel Memory (solo coinciden cuando todo corre en la misma maquina)
+	char* ip_propia;
+	if (config_has_property(config, "IP_MEMORY_STICK")) {
+		ip_propia = config_get_string_value(config, "IP_MEMORY_STICK");
+	} else {
+		ip_propia = ip_memory;
+		log_warning(logger_stick,
+			"Falta IP_MEMORY_STICK en el config: anuncio %s a las CPUs (solo valido si corro en la misma maquina que Kernel Memory).",
+			ip_propia);
+	}
+	int ip_len = strlen(ip_propia) + 1;
 	send(conexion, &ip_len, sizeof(int), 0);
-	send(conexion, ip_memory, ip_len, 0);
+	send(conexion, ip_propia, ip_len, 0);
 
 	//enviar tamanio
 	send(conexion, &tamanio_enviar, sizeof(uint32_t), 0);
@@ -172,8 +186,10 @@ void* atender_pedidos_km(void* arg) {
 				break;
 			}
             case -1:
-                log_error(logger_stick, "Kernel Memory se desconectó.");
-                return NULL;
+                log_error(logger_stick, "Kernel Memory se desconectó. Abortando.");
+                // Sin KM este stick no puede operar; si solo muriera este hilo,
+                // el main quedaria colgado para siempre en sem_wait(&sem_offset).
+                exit(EXIT_FAILURE);
             default:
                 log_warning(logger_stick, "Operación desconocida del KM: %d", cod_op);
                 break;

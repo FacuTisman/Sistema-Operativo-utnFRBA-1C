@@ -29,14 +29,22 @@ int main(int argc, char* argv[]) {
     //conexion 1 scheduler
     char* ip_scheduler =config_get_string_value(config,"IP_SCHEDULER");
     char* puerto_scheduler= config_get_string_value(config,"PUERTO_SCHEDULER");    
-    int conexion_scheduler=crear_conexion(ip_scheduler,puerto_scheduler, CPU);
+    int conexion_scheduler=crear_conexion_con_reintentos(ip_scheduler,puerto_scheduler, CPU,
+        logger_cpu, "Kernel Scheduler", 30, 1000);
+    if(conexion_scheduler == -1) {
+        return EXIT_FAILURE;
+    }
     enviar_id(conexion_scheduler,id_cpu);
     log_info(logger_cpu,"Conectado al kernel scheduler");
-    
+
     //conexion 2 kernel
     char* ip_kernel_memory = config_get_string_value(config,"IP_MEMORY");
-    char* puerto_kernel_memory = config_get_string_value(config,"PUERTO_MEMORY");   
-    int conexion_memory=crear_conexion(ip_kernel_memory,puerto_kernel_memory, CPU);
+    char* puerto_kernel_memory = config_get_string_value(config,"PUERTO_MEMORY");
+    int conexion_memory=crear_conexion_con_reintentos(ip_kernel_memory,puerto_kernel_memory, CPU,
+        logger_cpu, "Kernel Memory", 30, 1000);
+    if(conexion_memory == -1) {
+        return EXIT_FAILURE;
+    }
     enviar_id(conexion_memory,id_cpu);
 
     recv(conexion_memory, &tamanio_segmento_max, sizeof(uint32_t), MSG_WAITALL);

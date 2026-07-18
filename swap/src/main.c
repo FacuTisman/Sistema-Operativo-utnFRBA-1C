@@ -33,7 +33,11 @@ int main(int argc, char* argv[]) {
         return EXIT_FAILURE;
     }
 
-    conexion_km = crear_conexion(ip_memory,puerto_kernel_memory,SWAP);
+    conexion_km = crear_conexion_con_reintentos(ip_memory,puerto_kernel_memory,SWAP,
+        logger_swap, "Kernel Memory", 30, 1000);
+    if(conexion_km == -1) {
+        return EXIT_FAILURE;
+    }
     log_info(logger_swap,"Conectado al kernel memory");
     
     t_paquete* paquete_info= crear_paquete(PAQUETE);

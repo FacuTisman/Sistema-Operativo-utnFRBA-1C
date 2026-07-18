@@ -125,6 +125,9 @@ typedef struct
 //PARTE CLIENTE
 
 int crear_conexion(char* ip, char* puerto, int handshake);
+int crear_conexion_con_reintentos(char* ip, char* puerto, int handshake,
+                                  t_log* logger, char* nombre_destino,
+                                  int max_intentos, int retardo_ms);
 void enviar_mensaje(int cod_op, char* mensaje, int socket_cliente);
 t_paquete* crear_paquete(int operacion);
 void agregar_a_paquete(t_paquete* paquete, void* valor, int tamanio);

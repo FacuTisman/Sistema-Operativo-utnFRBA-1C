@@ -27,7 +27,7 @@ CPU_ID="${CPU_ID:-1}"
 
 # Sesión tmux donde vive cada módulo (una ventana por módulo). Headless: funciona
 # sobre SSH/PowerShell sin entorno gráfico. Mismo nombre usado por kill_all.sh y attach.sh.
-TMUX_SESSION="plugnpray"
+TMUX_SESSION="${TMUX_SESSION:-plugnpray}"
 
 # Módulos que levanta ESTA máquina. Por defecto todos (deploy en una sola compu).
 # Para repartir en varias máquinas, elegí en cada una con --modulos.
@@ -92,6 +92,43 @@ _validate_modulos() {
     done
 }
 
+# Corta ANTES de levantar nada si un módulo local depende de un módulo que no corre
+# en esta máquina y su IP sigue en el default 127.0.0.1 (los clientes marcarían a
+# localhost, donde no hay nadie: exactamente la falla clásica del deploy multi-VM).
+_validate_ips() {
+    local errores=0
+    if ! _is_selected kernel_memory && [[ "$IP_KM" == "127.0.0.1" ]]; then
+        local m
+        for m in memory_stick swap kernel_scheduler cpu; do
+            if _is_selected "$m"; then
+                echo "ERROR: '$m' se levanta acá pero kernel_memory NO, y su IP es 127.0.0.1." >&2
+                echo "       Pasá --ip-kernel-memory <IP de la máquina donde corre kernel_memory>." >&2
+                errores=1
+                break
+            fi
+        done
+    fi
+    if ! _is_selected kernel_scheduler && [[ "$IP_KS" == "127.0.0.1" ]]; then
+        local m
+        for m in io cpu; do
+            if _is_selected "$m"; then
+                echo "ERROR: '$m' se levanta acá pero kernel_scheduler NO, y su IP es 127.0.0.1." >&2
+                echo "       Pasá --ip-kernel-scheduler <IP de la máquina donde corre kernel_scheduler>." >&2
+                errores=1
+                break
+            fi
+        done
+    fi
+    # El stick anuncia IP_MEMORY_STICK a las CPUs. Si acá corren sticks pero la CPU
+    # está en otra máquina, esa IP tiene que ser la de ESTA máquina, no localhost.
+    if _is_selected memory_stick && ! _is_selected cpu && [[ "$IP_MS" == "127.0.0.1" ]]; then
+        echo "ERROR: 'memory_stick' se levanta acá pero 'cpu' NO, y --ip-memory-stick es 127.0.0.1." >&2
+        echo "       Pasá --ip-memory-stick <IP de ESTA máquina> (es la IP que el stick anuncia a las CPUs)." >&2
+        errores=1
+    fi
+    [[ $errores -eq 0 ]] || exit 1
+}
+
 # Reemplaza el valor de una clave IP solo si la clave existe en el archivo.
 # Tolera espacios alrededor del '=' (io.config y swap.config usan 'IP = ...').
 #   _sed_ip <clave> <valor> <archivo>
@@ -132,6 +169,27 @@ setup_configs() {
         sed -i -E "s|^(ALLOCATION_STRATEGY[[:space:]]*=[[:space:]]*).*|\1${ALLOCATION}|" \
             kernel_memory/kernel_memory.config
         echo "    ALLOCATION_STRATEGY -> $ALLOCATION"
+    fi
+}
+
+# Aborta si algún puerto de escucha de los módulos seleccionados ya está ocupado
+# (proceso viejo colgado): mejor un error claro acá que un bind fallido en el módulo.
+_check_puertos_libres() {
+    local ocupados="" f puerto
+    local configs=""
+    _is_selected kernel_memory    && configs+=" kernel_memory/kernel_memory.config"
+    _is_selected kernel_scheduler && configs+=" kernel_scheduler/kernel_scheduler.config"
+    _is_selected memory_stick     && configs+=" $(echo memory_stick/memory_stick*.config)"
+    for f in $configs; do
+        puerto=$(grep -E '^PUERTO_ESCUCHA' "$f" | sed -E 's/.*=[[:space:]]*//')
+        if [[ -n "$puerto" ]] && fuser -n tcp "$puerto" >/dev/null 2>&1; then
+            ocupados+=" $(basename "$f"):$puerto"
+        fi
+    done
+    if [[ -n "$ocupados" ]]; then
+        echo "ERROR: hay procesos viejos escuchando en puertos que esta prueba necesita:$ocupados" >&2
+        echo "       Corré ./deploy/kill_all.sh y volvé a intentar." >&2
+        exit 1
     fi
 }
 
@@ -184,12 +242,14 @@ launch_sticks() {
 # io y cpu al scheduler). La CPU se levanta ÚLTIMA, detrás de IO.
 run_test() {
     _validate_modulos
+    _validate_ips
     _check_tmux
     # Arrancar limpio: si quedó una sesión de una corrida anterior en esta máquina,
     # la matamos (esto también baja los procesos que vivían adentro).
     tmux kill-session -t "$TMUX_SESSION" 2>/dev/null || true
     setup_configs "$SRC"
     chmod_bins
+    _check_puertos_libres
     echo "==> Módulos a levantar en esta máquina: $MODULOS"
     echo "==> Iniciando en orden estricto (sleep 2 entre cada uno)..."
     # El orden se respeta siempre; solo se lanzan los módulos seleccionados.

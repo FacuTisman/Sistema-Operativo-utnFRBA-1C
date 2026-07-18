@@ -27,7 +27,11 @@ int crear_conexion(char *ip, char* puerto, int handshake)
 	hints.ai_socktype = SOCK_STREAM;
 	hints.ai_flags = AI_PASSIVE;
 
-	getaddrinfo(ip, puerto, &hints, &server_info);
+	int err_gai = getaddrinfo(ip, puerto, &hints, &server_info);
+	if (err_gai != 0) {
+		printf("❌ ERROR: No se pudo resolver la direccion %s:%s (%s)\n", ip, puerto, gai_strerror(err_gai));
+		return -1;
+	}
 
 	// Ahora vamos a crear el socket.
 	int socket_cliente = socket(server_info->ai_family,
@@ -47,6 +51,30 @@ int crear_conexion(char *ip, char* puerto, int handshake)
 	freeaddrinfo(server_info);
 
 	send(socket_cliente, &handshake, sizeof(int), 0); //realiza handshake
+	return socket_cliente;
+}
+
+// Igual que crear_conexion, pero reintenta max_intentos veces con retardo_ms entre
+// intentos: el destino puede vivir en otra maquina y tardar en levantar su servidor.
+int crear_conexion_con_reintentos(char* ip, char* puerto, int handshake,
+                                  t_log* logger, char* nombre_destino,
+                                  int max_intentos, int retardo_ms)
+{
+	int socket_cliente = crear_conexion(ip, puerto, handshake);
+	int intentos = 0;
+	while (socket_cliente == -1 && intentos < max_intentos) {
+		intentos++;
+		log_warning(logger,
+			"%s no disponible (%s:%s). Reintentando en %d ms (intento %d/%d)...",
+			nombre_destino, ip, puerto, retardo_ms, intentos, max_intentos);
+		usleep(retardo_ms * 1000);
+		socket_cliente = crear_conexion(ip, puerto, handshake);
+	}
+	if (socket_cliente == -1) {
+		log_error(logger,
+			"Abortando: %s no está disponible en %s:%s tras %d intentos.",
+			nombre_destino, ip, puerto, max_intentos);
+	}
 	return socket_cliente;
 }
 
@@ -154,7 +182,9 @@ int iniciar_servidor(t_log *logger, char *puerto, char *mensaje)
     socket_servidor = socket(servinfo->ai_family, servinfo->ai_socktype, servinfo->ai_protocol);
     check(socket_servidor, logger, "socket",socket_servidor, servinfo);
 
-    err = setsockopt(socket_servidor, SOL_SOCKET, SO_REUSEPORT, &(int){1}, sizeof(int));
+    // SO_REUSEADDR: permite reiniciar rapido (puerto en TIME_WAIT) pero, a diferencia
+    // de SO_REUSEPORT, el bind FALLA si otro proceso ya escucha en el mismo puerto.
+    err = setsockopt(socket_servidor, SOL_SOCKET, SO_REUSEADDR, &(int){1}, sizeof(int));
     check(err,logger, "setsockopt",  socket_servidor, servinfo);
 
     err = bind(socket_servidor, servinfo->ai_addr, servinfo->ai_addrlen);

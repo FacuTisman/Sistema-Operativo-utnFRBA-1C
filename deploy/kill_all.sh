@@ -17,4 +17,11 @@ if tmux kill-session -t plugnpray 2>/dev/null; then
 else
     echo "    sesión tmux plugnpray no estaba abierta"
 fi
+# Red de seguridad final: libera los puertos del TP aunque el proceso que los
+# retiene haya sido lanzado a mano con otra ruta (el pkill de arriba no lo matchearía).
+for p in 9001 9002 9003 9004 9005 9006; do
+    if fuser -k -n tcp "$p" >/dev/null 2>&1; then
+        echo "    puerto $p liberado (quedaba un proceso viejo escuchando)"
+    fi
+done
 echo "==> Listo."
