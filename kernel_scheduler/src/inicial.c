@@ -93,7 +93,6 @@ void inicializar_atencion_memory(int conexion_memory){
     pthread_detach(hilo_atender_memory);
 }
 
-/*En caso de que se libere memoria, se agregue un memory stick nuevo, o se compacte la misma, se recorrerán todos los Procesos suspendidos por orden de prioridad y se irán des-suspendiendo si cuentan con espacio disponible para re-crear todos sus segmentos sin disparar una compactación. En caso de contar con más de un Proceso suspendido con la misma prioridad, se evaluará primero el que lleve mayor tiempo suspendido.*/
 
 void* atender_memory(void* socket){
     int conexion_memory = *(int*)socket; 

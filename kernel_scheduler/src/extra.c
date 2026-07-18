@@ -88,7 +88,7 @@ void* atender_cpu(void* cpu_a_atender) {
                 char* nombre=list_get(datos,0);
                 log_info(scheduler_logger, "## (%d) - Solicitó syscall: MUTEX_LOCK", proceso->pid);
                 syscall_mutex_lock(proceso, nombre);
-
+f
                 t_paquete* paquete_estado = crear_paquete(SYSCALL_MUTEX_LOCK);
                 agregar_a_paquete(paquete_estado, &proceso->estado, sizeof(int));
                 enviar_paquete(paquete_estado, cpu->socket_cpu);

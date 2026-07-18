@@ -111,7 +111,9 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
 
     t_instruccion_cpu tipo = obtener_tipo_instruccion(operacion);
 
-    log_info(logger_cpu, "## PID: %d - Ejecutando <%s> - ", contexto->pid, instruccion);
+    char* parametros = instruccion + strlen(operacion);
+    while (*parametros == ' ') parametros++;
+    log_info(logger_cpu, "## PID: %d - Ejecutando: %s - %s", contexto->pid, operacion, parametros);
 
     switch(tipo) {
 
@@ -262,6 +264,9 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
 
             free(valor_leido);
 
+            log_info(logger_cpu, "PID: %d - Acción: LEER - Dirección Física: %u - Valor: %u",
+                    contexto->pid, dir_fisica, valor);
+
             log_info(logger_cpu, "PID: %d - MOV_IN - Dirección lógica: %u traducida a física: %u - Valor leído: %u",
                     contexto->pid, dir_logica, dir_fisica, valor);
             
@@ -292,6 +297,9 @@ void decode_y_execute(t_contextoEjecucion* contexto, char* instruccion,int pid, 
                 break;
             }
             else{
+                log_info(logger_cpu, "PID: %d - Acción: ESCRIBIR - Dirección Física: %u - Valor: %u",
+                    contexto->pid, dir_fisica, valor_a_escribir);
+
                 log_info(logger_cpu, "PID: %d - MOV_OUT - Dirección lógica: %u traducida a física: %u - Valor escrito: %u",
                     contexto->pid, dir_logica, dir_fisica, valor_a_escribir);
             }

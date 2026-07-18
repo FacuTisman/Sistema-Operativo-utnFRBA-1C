@@ -49,7 +49,7 @@ int main(int argc, char* argv[]) {
     send(conexion_scheduler, &tam_tipo, sizeof(int), 0);
     send(conexion_scheduler, tipo,tam_tipo,0);
 
-    log_info(logger,"Conectado al kernel scheduler");
+    log_info(logger,"## Conectado a Kernel Scheduler");
 
     while(1) {
         int bytes= recibir_operacion(conexion_scheduler);
@@ -112,6 +112,7 @@ int main(int argc, char* argv[]) {
 
 void ejecutar_sleep(int pid, uint32_t parametro){
     uint32_t tiempo_ms = 1000 * parametro;
+    log_info(logger, "## PID: %d - Inicio de IO", pid);
     log_info(logger,"## PID: %d - Haciendo sleep por %d milisegundos", pid, parametro);
     usleep(tiempo_ms);
     
@@ -121,6 +122,7 @@ void ejecutar_sleep(int pid, uint32_t parametro){
 }
 
 void ejecutar_stdin(int pid, uint32_t cantidad){
+    log_info(logger, "## PID: %d - Inicio de IO", pid);
     log_info(logger, "## PID: %d - Ingrese %d caracteres:", pid, cantidad);
     char* leido = readline("> ");
 
@@ -141,6 +143,7 @@ void ejecutar_stdin(int pid, uint32_t cantidad){
 void ejecutar_stdout(int pid, void* a_imprimir, uint32_t cantidad){
     char* contenido = (char*) a_imprimir;
 
+    log_info(logger, "## PID: %d - Inicio de IO", pid);
     log_info(logger, "## PID: %d - %.*s", pid, cantidad, contenido);
     
 

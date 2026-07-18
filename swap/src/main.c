@@ -38,7 +38,7 @@ int main(int argc, char* argv[]) {
     if(conexion_km == -1) {
         return EXIT_FAILURE;
     }
-    log_info(logger_swap,"Conectado al kernel memory");
+    log_info(logger_swap,"## Conectado a Kernel Memory");
     
     t_paquete* paquete_info= crear_paquete(PAQUETE);
     agregar_a_paquete(paquete_info,&tamanio_archivo,sizeof(int));
